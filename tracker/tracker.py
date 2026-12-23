@@ -10,20 +10,12 @@ from . import kalman
 from .config import Group, SceneMode, TrackerConfig
 from .kalman import KalmanState
 from .matching import BLOCKED, assign, cxcywh_to_xyxy, iou, xyxy_to_cxcywh
+from .look import blend, look_distance
 from .scene import SceneState
 from .track import Motion, Track
 
 # Optional appearance hook: (tracks, detections) -> (N, M) cost to add.
 ExtraCost = Callable[[list[Track], Detections], np.ndarray]
-
-
-def _blend(old: np.ndarray, new: np.ndarray, keep: float) -> np.ndarray:
-    out = keep * old + (1 - keep) * new
-    return out / np.linalg.norm(out)
-
-
-def _look_distance(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    return np.sqrt(np.clip(1 - b @ a, 0, 1))
 
 
 class Tracker:
@@ -35,6 +27,7 @@ class Tracker:
         self._next_id = 1
         self._stamp: float | None = None   # last timestamp received
         self._dt = 0.1                     # last good frame interval
+        self._gone: list[Track] = []       # people who vanished without leaving
         self.t = 0.0                       # internal clock, never runs backwards
 
     # ------------------------------------------------------------------ public
@@ -61,6 +54,7 @@ class Tracker:
         self._looks = det.looks if scene.mode != SceneMode.IR else None
         free = det.scores >= mode.low
         strong = det.scores >= mode.high
+        self._weak = ~strong
         unmatched = np.ones(len(self.tracks), dtype=bool)
         confirmed = np.array([t.confirmed for t in self.tracks], dtype=bool)
         lost = np.array([t.lost_for for t in self.tracks])
@@ -85,6 +79,8 @@ class Tracker:
         stage(~confirmed, ~strong, self._motion_cost, c.max_cost_low)
 
         for i in np.flatnonzero(unmatched):
+            if not self.tracks[i].missed_steps:
+                self.tracks[i].beside = self._neighbours(i)
             self.tracks[i].missed_steps += 1
             self.kf.vel[i, 2:] = 0.0       # do not let a hidden box grow or shrink
         self._split_reversed()
@@ -157,8 +153,11 @@ class Tracker:
         params = [self.cfg.groups[self.tracks[i].group] for i in ti]
         groups = np.array([self.tracks[i].group for i in ti])
         ratio = np.maximum(a[:, None, 3] / b[None, :, 3], b[None, :, 3] / a[:, None, 3])
+        slim = np.maximum(a[:, None, 2] / b[None, :, 2], b[None, :, 2] / a[:, None, 2])
         bad = ((groups[:, None] != det.groups[di][None])
-               | (ratio > np.array([p.max_size_ratio for p in params])[:, None]))
+               | (ratio > np.array([p.max_size_ratio for p in params])[:, None])
+               | ((slim > self.cfg.max_width_ratio) & self._weak[di][None]))
+        bad |= self._out_of_place(ti, a, b)
         for k, (i, p) in enumerate(zip(ti, params)):
             trk = self.tracks[i]
             if not trk.missed_steps:
@@ -168,6 +167,19 @@ class Tracker:
                 reach = (0.5 + p.max_speed * (self.t - trk.last_time)) * trk.last_obs[3]
                 bad[k] |= np.linalg.norm(step, axis=1) > reach
         return bad
+
+    def _out_of_place(self, ti, a, b) -> np.ndarray:
+        """Whatever hides part of a person, their head or their feet stay where expected.
+        A box where neither does is somebody else."""
+        c = self.cfg
+        side = a[:, None, 0] - b[None, :, 0]
+        head = np.hypot(side, (a[:, None, 1] - a[:, None, 3] / 2) - (b[None, :, 1] - b[None, :, 3] / 2))
+        feet = np.hypot(side, (a[:, None, 1] + a[:, None, 3] / 2) - (b[None, :, 1] + b[None, :, 3] / 2))
+        off = np.minimum(head, feet) / a[:, None, 3]
+        tracks = [self.tracks[i] for i in ti]
+        limit = np.array([c.place_max + c.place_grow * (self.t - t.last_time - self._dt)
+                          if t.confirmed and t.group == Group.PERSON else np.inf for t in tracks])
+        return off > limit[:, None]
 
     def _motion_cost(self, ti, di, det, z, r, limit) -> np.ndarray:
         c, p, b = self.cfg, self.kf.pos[ti], z[di]
@@ -233,10 +245,10 @@ class Tracker:
         seen = self._looks[di]
         for k, trk in enumerate(tracks):
             if trk.look is not None:
-                gap = (_look_distance(trk.look, seen) - c.look_same) / c.look_range
+                gap = (look_distance(trk.look, seen) - c.look_same) / c.look_range
                 out[k] = c.w_look * np.nan_to_num(np.clip(gap, 0, 1))
                 if trk.missed_steps:
-                    far = _look_distance(trk.look, seen) > c.look_veto_lost
+                    far = look_distance(trk.look, seen) > c.look_veto_lost
                     out[k, far] = BLOCKED     # comparisons with NaN are False
         return out
 
@@ -261,7 +273,8 @@ class Tracker:
             top = np.abs((z[di, 1] - z[di, 3] / 2) - (y - h / 2)) / tall
             side = np.abs(z[di, 0] - x) / tall
             fits = ((share >= c.part_min) & (share < 0.8) & (top < c.part_align)
-                    & (side < c.part_align))
+                    & (side < c.part_align)
+                    & ~self._out_of_place([i], self.kf.pos[[i]], z[di])[0])
             cost[a, fits] = (top + side)[fits]
         for a, b in zip(*assign(cost, 1.0)):
             i, d = ti[a], di[b]
@@ -306,10 +319,10 @@ class Tracker:
         self._record(trk, state, zi[0], float(det.scores[d]), int(det.class_ids[d]), strong)
 
     def _learn_look(self, trk: Track, d: int) -> None:
-        if self._looks is None or np.isnan(self._looks[d, 0]):
+        if self._looks is None or np.isnan(self._looks[d]).all():
             return
         new = self._looks[d]
-        trk.look = new if trk.look is None else _blend(trk.look, new, self.cfg.look_memory)
+        trk.look = new if trk.look is None else blend(trk.look, new, self.cfg.look_memory)
 
     def _repair(self, i, zi, ri) -> None:
         """OC-SORT re-update: rewind to the last real observation and replay a
@@ -353,7 +366,47 @@ class Tracker:
             while trk.hits and t - trk.hits[0] > c.confirm_window_s + 1e-6:
                 trk.hits.popleft()
             if len(trk.hits) >= (c.shadow_hits if self._is_shadow(trk, box) else c.confirm_hits):
-                trk.id, self._next_id = self._next_id, self._next_id + 1
+                self._name(trk)
+
+    def _neighbours(self, i: int) -> dict[int, np.ndarray]:
+        """Who stood beside track i when it was last seen, and where it was from them."""
+        a = self.tracks[i].last_obs
+        return {t.id: a[:2] - t.last_obs[:2] for t in self.tracks
+                if t is not self.tracks[i] and t.confirmed and t.group == Group.PERSON
+                and self._beside(a, t.last_obs)}
+
+    def _beside(self, a: np.ndarray, b: np.ndarray) -> bool:
+        feet = np.hypot(a[0] - b[0], a[1] + a[3] / 2 - b[1] - b[3] / 2)
+        return feet <= self.cfg.beside_reach * max(a[3], b[3])
+
+    def _name(self, trk: Track) -> None:
+        """Give a new track its ID. Someone who vanished beside a friend and comes out
+        beside that friend again gets the old one: newcomers arrive from elsewhere. With
+        several candidates, clothes and the place next to the friend decide."""
+        c, best, best_d = self.cfg, None, np.inf
+        if trk.group == Group.PERSON:
+            here = {t.id: trk.first_box[:2] - t.last_obs[:2] for t in self.tracks if t.confirmed and t.group == Group.PERSON
+                    and not t.missed_steps and self._beside(trk.first_box, t.last_obs)}
+            waiting = [t for t in self.tracks if t.confirmed and t.group == Group.PERSON
+                       and t.lost_for >= c.rejoin_after_s]
+            for old in self._gone + waiting:
+                friends = (old.beside.keys() & here.keys()) - {old.id}
+                if self.t - old.last_time > c.rejoin_s or not friends:
+                    continue
+                d = c.look_veto_lost                    # clothes not visible: could be anyone
+                if old.look is not None and trk.look is not None:
+                    known = float(look_distance(old.look, trk.look[None])[0])
+                    d = d if np.isnan(known) else known
+                d += c.w_place * min(np.linalg.norm(here[f] - old.beside[f]) for f in friends) \
+                    / trk.first_box[3]
+                if d <= c.rejoin_max and d < best_d:
+                    best, best_d = old, d
+        if best is None:
+            trk.id, self._next_id = self._next_id, self._next_id + 1
+            return
+        trk.id, best.id = best.id, 0            # the old track, if still waiting, ends here
+        best.lost_for = np.inf
+        self._gone = [t for t in self._gone if t is not best]
 
     def _is_shadow(self, trk: Track, box: np.ndarray) -> bool:
         """Mostly on top of someone already tracked: likely the same person twice."""
@@ -460,6 +513,9 @@ class Tracker:
                      else g.parked_lost_s if trk.parked else g.lost_s)
             if trk.lost_for <= limit + 1e-6:
                 keep.append(i)
+            elif trk.confirmed and trk.group == Group.PERSON and trk.beside:
+                self._gone.append(trk)
+        self._gone = [t for t in self._gone if self.t - t.last_time <= c.rejoin_s]
         if len(keep) < len(self.tracks):
             self.tracks = [self.tracks[i] for i in keep]
             self.kf = self.kf.take(keep)
@@ -478,7 +534,7 @@ class Tracker:
                               c.size_v0_ratio)
         self.kf = self.kf.append(new)
         for k, (d, g) in enumerate(zip(idx, groups)):
-            trk = Track(group=g, first_seen=self.t)
+            trk = Track(group=g, first_seen=self.t, first_box=z[d].copy())
             self.tracks.append(trk)
             self._learn_look(trk, d)
             self._record(trk, new.take(slice(k, k + 1)), z[d], float(det.scores[d]),

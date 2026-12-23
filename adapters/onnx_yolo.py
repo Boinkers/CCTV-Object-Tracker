@@ -19,6 +19,7 @@ PAD = 114
 
 
 OVERLAP = 0.12          # shared by neighbouring squares
+BIGGER = 1.5            # times the area: not the same thing seen in a close-up
 
 
 def squares(width: int, height: int) -> list[tuple[int, int, int, int]]:
@@ -140,7 +141,7 @@ class OnnxYolo:
             for j in np.flatnonzero((oscore > 0.2) & ~person[ocls]):
                 wh = np.clip(np.minimum(b[:, 2:], ob[j, 2:]) - np.maximum(b[:, :2], ob[j, :2]), 0, None)
                 area = (b[:, 2:] - b[:, :2]).prod(1)
-                bigger = (ob[j, 2:] - ob[j, :2]).prod() > 1.5 * area
+                bigger = (ob[j, 2:] - ob[j, :2]).prod() > BIGGER * area
                 ok &= person[cls] | ~bigger | (wh.prod(1) < 0.6 * area)
         return b[ok], score[ok], cls[ok], cut[ok]
 
@@ -149,7 +150,8 @@ class OnnxYolo:
 
         Whole boxes win over boxes cut by a view's border. A box from a finer view
         also replaces what coarser views made of the same spot: there it is blurry,
-        often one box around two people or half a person.
+        often one box around two people or half a person. A close-up only judges things
+        of its own size: something much bigger is someone else, standing in front.
         """
         person = np.array([self.names[int(c)].lower() == "person" for c in cls], dtype=bool)
         area = (b[:, 2:] - b[:, :2]).prod(1)
@@ -164,6 +166,8 @@ class OnnxYolo:
             part = cut[rest] & (inter / np.maximum(area[rest], 1e-6) > 0.6)
             smaller = np.maximum(np.minimum(area[i], area[rest]), 1e-6)
             blurry = (level[rest] > level[i]) & (inter / smaller > 0.3)
+            if level[i] == 0:
+                blurry &= area[rest] < BIGGER * area[i]
             order = rest[~(same & (dup | part | blurry))]
         return [i for i in keep if not self._spans_two(i, keep, b, area, score, person)]
 

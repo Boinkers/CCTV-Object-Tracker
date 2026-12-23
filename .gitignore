@@ -6,3 +6,5 @@ weights/
 *.pt
 *.mp4
 .env
+viewer/data/
+*.pkl

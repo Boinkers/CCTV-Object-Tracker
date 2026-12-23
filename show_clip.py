@@ -4,6 +4,7 @@
     PYTHONPATH=. python show_clip.py clip.mp4 --model LibreYOLO9s.pt --size 640
 """
 import argparse
+import pickle
 import subprocess
 import time
 from datetime import datetime
@@ -60,7 +61,7 @@ class Clock:
 
 
 def main(path: str, model: str, size_in: int, spots: list, camera: str | None = None,
-         target_fps: float = 5.0) -> None:
+         target_fps: float = 5.0, record: str | None = None) -> None:
     detect, names, about, model_size = load_detector(model, size_in)
     cam = Camera.load(camera) if camera else None
     closeup = CloseUp(model_size, cam.movement_masks if cam else None) if model_size else None
@@ -80,7 +81,7 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
         raise SystemExit(f"Cannot read {path}")
     detect(first_frame)                    # warm up, so it is not timed
     zones = cam.zones_for(*size) if cam else []
-    monitor, alerts = ZoneMonitor(zones), []
+    monitor, alerts, recorded = ZoneMonitor(zones), [], []
     clip.set(cv2.CAP_PROP_POS_FRAMES, 0)
 
     ms = dict(read=0.0, where_to_look=0.0, detector=0.0, light_check=0.0, colours=0.0, tracker=0.0)
@@ -113,6 +114,7 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
         d = time.perf_counter()
         det.looks = describe(frame, det)
         x = time.perf_counter()
+        recorded.append((clock.count - 1, now, det, state))
         tracks = tracker.update(det, now, state)
         e = time.perf_counter()
         for key, dt in zip(ms, (b - a, w - b, c - w, d - c, x - d, e - x)):
@@ -144,6 +146,8 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
         writer.write(frame)
         n += 1
     writer.release()
+    if record:                             # lets bench/ids.py replay the tracker in seconds
+        Path(record).write_bytes(pickle.dumps({"size": size, "frames": recorded}))
 
     print(f"\n{about}")
     print(f"{src.name}: {size[0]}x{size[1]}, {n} frames, {now:.0f} s")
@@ -186,6 +190,7 @@ if __name__ == "__main__":
     p.add_argument("--ignore", action="append", default=[], metavar="X1,Y1,X2,Y2",
                    help="false-alarm spot, as fractions of the picture; repeat as needed")
     p.add_argument("--camera", help="JSON file with zones and masks, e.g. cameras/front_road.json")
+    p.add_argument("--record", help="save what the detector saw to this file, for bench/ids.py")
     a = p.parse_args()
     main(a.clip, a.model, a.size, [[float(v) for v in s.split(",")] for s in a.ignore],
-         a.camera, a.fps)
+         a.camera, a.fps, a.record)

@@ -177,6 +177,11 @@ class ZoneMonitor:
         new = _Visit(t, t, trk.foot, h, trk.group)
         if (zone, trk.id) in self._left:                    # stepped out and back in
             return self._left.pop((zone, trk.id))
+        for item in self._vanished:                         # hidden, and recognised again
+            if item[:2] == (zone, trk.id):
+                self._vanished.remove(item)
+                item[2].exit_sent = False
+                return item[2]
         best, best_d = None, np.inf
         for item in self._vanished:
             old = item[2]

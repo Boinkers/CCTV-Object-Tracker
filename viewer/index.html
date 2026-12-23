@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracking replay</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #14171a; --panel: #1b1f23; --line: #2d3338; --text: #e6e9eb; --dim: #98a1a9;
+  --accent: #f2b84b; --bad: #ff6b5e; --hover: #262c31;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template: minmax(0, 1fr) auto / 216px minmax(0, 1fr) 264px;
+  background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
+}
+button, select { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 5px; }
+button { cursor: pointer; padding: 5px 9px; }
+button:hover { background: var(--hover); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+select { padding: 5px; background: var(--panel); }
+h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+aside { background: var(--panel); overflow-y: auto; padding: 14px 12px; }
+#clips { border-right: 1px solid var(--line); }
+#info { border-left: 1px solid var(--line); }
+#info section { margin-bottom: 20px; }
+.row { display: block; width: 100%; text-align: left; border: 0; padding: 6px 8px; margin: 1px 0; }
+.row[aria-current=true] { background: var(--hover); box-shadow: inset 3px 0 var(--accent); }
+.row small, .note { color: var(--dim); font-size: 12.5px; }
+.row small { display: block; }
+.time { font-variant-numeric: tabular-nums; color: var(--dim); display: inline-block; min-width: 46px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; margin: 0; }
+dt { color: var(--dim); } dd { margin: 0; font-variant-numeric: tabular-nums; }
+main { position: relative; min-width: 0; min-height: 0; background: #000; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#view.drag { cursor: grabbing; }
+#msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; white-space: pre-wrap; pointer-events: none; }
+#msg:empty { display: none; }
+footer { grid-column: 1 / -1; border-top: 1px solid var(--line); background: var(--panel); padding: 9px 14px 12px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bar .gap { flex: 1; }
+#play { min-width: 74px; background: var(--accent); border-color: var(--accent); color: #1b1503; font-weight: 600; }
+#clock { font-variant-numeric: tabular-nums; margin: 0 8px; min-width: 176px; }
+label.tick { display: inline-flex; gap: 5px; align-items: center; margin-left: 8px; cursor: pointer; }
+input[type=checkbox] { accent-color: var(--accent); }
+#lanes { max-height: 25vh; overflow-y: auto; margin-top: 9px; }
+#time { display: block; width: 100%; cursor: pointer; touch-action: none; }
+kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: 12px ui-monospace, Consolas, monospace; }
+#keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 9px; font-size: 12.5px; color: var(--dim); }
+@media (max-width: 1000px) {
+  body { grid-template: auto minmax(240px, 1fr) auto auto / 1fr; height: auto; min-height: 100%; }
+  #clips { display: flex; gap: 4px; border: 0; padding: 6px; overflow-x: auto; } #clips h2 { display: none; }
+  .row { white-space: nowrap; } main { min-height: 45vh; }
+  #info { grid-row: 4; border: 0; }
+}
+</style>
+</head>
+<body>
+<aside id="clips"><h2>Clips</h2></aside>
+<main>
+  <canvas id="view" aria-label="Video with tracking boxes"></canvas>
+  <div id="msg" role="status">Pick a clip</div>
+</main>
+<aside id="info">
+  <section id="scores"></section>
+  <section><h2>In this frame</h2><div id="now"></div></section>
+  <section><h2>Tracking mistakes</h2><div id="events"></div></section>
+  <section><h2>Keys</h2><div id="keys">
+    <kbd>Space</kbd><span>play or pause</span>
+    <span><kbd>←</kbd> <kbd>→</kbd></span><span>one tracker step</span>
+    <span><kbd>,</kbd> <kbd>.</kbd></span><span>one video frame</span>
+    <span><kbd>J</kbd> <kbd>L</kbd></span><span>5 seconds</span>
+    <span><kbd>P</kbd> <kbd>N</kbd></span><span>previous or next mistake</span>
+    <span><kbd>[</kbd> <kbd>]</kbd></span><span>slower or faster</span>
+    <kbd>F</kbd><span>fit the picture</span>
+    <span>Wheel, drag</span><span>zoom, move</span>
+  </div></section>
+</aside>
+<footer>
+  <div class="bar">
+    <button id="start" title="Back to the start (Home)">Start</button>
+    <button id="back5" title="Back 5 seconds (J)">−5 s</button>
+    <button id="prev" title="One tracker step back (Left)">◀ Step</button>
+    <button id="play" title="Space">Play</button>
+    <button id="next" title="One tracker step forward (Right)">Step ▶</button>
+    <button id="fwd5" title="Forward 5 seconds (L)">+5 s</button>
+    <span id="clock"></span>
+    <label>Speed <select id="speed"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <button id="pmis" title="Previous mistake (P)">◀ Mistake</button>
+    <button id="nmis" title="Next mistake (N)">Mistake ▶</button>
+    <span class="gap"></span>
+    <label class="tick"><input type="checkbox" id="oTracks" checked>Tracks</label>
+    <label class="tick" title="Where the tracker thinks a hidden person is"><input type="checkbox" id="oHidden" checked>Hidden</label>
+    <label class="tick"><input type="checkbox" id="oTrails">Trails</label>
+    <label class="tick" title="Every box the detector gave, with its score"><input type="checkbox" id="oDets">Detections</label>
+    <label class="tick" title="Who is really who, labelled by hand"><input type="checkbox" id="oTruth">True names</label>
+    <label class="tick"><input type="checkbox" id="oZones">Zones</label>
+    <button id="fit" title="F">Fit</button>
+    <button id="reload" title="Run the tracker again after changing the code">Rerun tracker</button>
+  </div>
+  <div id="lanes"><canvas id="time" aria-label="Timeline: one row per ID"></canvas></div>
+</footer>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const video = document.createElement("video");
+video.muted = true; video.playsInline = true; video.preload = "auto";
+const view = $("view"), ctx = view.getContext("2d"), time = $("time"), tctx = time.getContext("2d");
+let clip = null;            // everything about the open clip
+let frame = 0;              // video frame on screen
+let zoom = 1, panX = 0, panY = 0, picked = null, loading = 0;
+
+// colours far apart for neighbouring IDs
+const colour = id => { const h = (id * 137.5) % 360; return `hsl(${h} 85% ${h > 215 && h < 300 ? 76 : id % 2 ? 62 : 72}%)`; };
+const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+
+// ---------------------------------------------------------------- loading
+async function start() {
+  const all = await (await fetch("/api/clips")).json();
+  for (const c of all) {
+    const b = el("button", c.name.replaceAll("_", " "), "row");
+    b.append(el("small", `${(c.camera || "no zones").replace(/^cameras\/|\.json$/g, "").replaceAll("_", " ")}, ${clock(c.seconds)}`));
+    b.dataset.name = c.name;
+    b.onclick = () => open(c.name);
+    $("clips").append(b);
+  }
+  const [name, t] = decodeURIComponent(location.hash.slice(1)).split("@");
+  const first = all.find(c => c.name === name) || all.find(c => c.name === "Front_Road") || all[0];
+  if (first) open(first.name, +t || 0);
+}
+
+async function open(name, at = 0) {
+  const mine = ++loading;
+  video.pause();
+  $("msg").textContent = "Running the tracker …";
+  for (const b of $("clips").querySelectorAll("button")) b.setAttribute("aria-current", b.dataset.name === name);
+  let data;
+  try {
+    const r = await fetch(`/api/tracks/${name}`);
+    if (!r.ok) throw new Error(await r.text());
+    data = await r.json();
+  } catch (e) {
+    if (mine === loading) $("msg").textContent = `The tracker could not run on this clip.\n\n${e.message}`;
+    return;
+  }
+  if (mine !== loading) return;
+  const same = clip && clip.name === name;
+  clip = data;
+  clip.mistakes = mistakes(clip.events);
+  clip.lanes = lanes(clip.seen);
+  picked = null;
+  if (!same) { fit(); video.src = `/video/${name}`; frame = 0; }
+  video.playbackRate = +$("speed").value;
+  showScores(); showEvents(); sizeTime();
+  $("msg").textContent = "";
+  if (same) seek(frame); else toTime(at);
+}
+
+function mistakes(events) {
+  // misses of the same person in a row are one entry
+  const out = [], last = {};
+  for (const [t, kind, who, id, before] of events) {
+    const p = last[who];
+    if (kind === "missed" && p && t - p.end <= 2.1) { p.end = t; continue; }
+    const m = { t, end: t, kind, who, id, before };
+    if (kind === "missed") last[who] = m;
+    out.push(m);
+  }
+  return out;
+}
+
+function lanes(seen) {
+  const rows = new Map();
+  seen.forEach((f, k) => {
+    for (const [id, group, , , , , observed] of f.tracks) {
+      if (!rows.has(id)) rows.set(id, { id, group, spans: [] });
+      const s = rows.get(id).spans, e = s[s.length - 1];
+      const until = k + 1 < seen.length ? seen[k + 1].n : f.n + 1;
+      if (e && e.seen === observed && e.to === f.n) e.to = until;
+      else s.push({ from: f.n, to: until, seen: observed });
+    }
+  });
+  return [...rows.values()];
+}
+
+// ---------------------------------------------------------------- moving in time
+const at = () => {          // index of the tracker step shown at this video frame
+  const s = clip.seen;
+  let a = 0, b = s.length - 1;
+  while (a < b) { const m = (a + b + 1) >> 1; if (s[m].n <= frame) a = m; else b = m - 1; }
+  return a;
+};
+function seek(n) {
+  if (!clip) return;
+  frame = Math.max(0, Math.min(clip.frames - 1, n));
+  video.currentTime = (frame + 0.5) / clip.fps;
+  draw();
+}
+function step(d) {
+  if (!clip) return;
+  video.pause();
+  const s = clip.seen, k = at();
+  // off a tracker step, "back" first returns to the step on screen
+  const to = d < 0 && frame > s[k].n ? k : k + d;
+  if (to < s.length) seek(s[Math.max(0, Math.min(s.length - 1, to))].n);
+}
+function jump(d) {
+  if (!clip) return;
+  const now = clip.seen[at()].t;
+  const m = d > 0 ? clip.mistakes.find(m => m.t > now + 0.05) : clip.mistakes.findLast(m => m.t < now - 0.05);
+  if (m) show(m);
+}
+function show(m) { video.pause(); $("oTruth").checked = true; toTime(m.t); }   // mistakes name people by letter
+function toTime(t) {
+  const f = clip.seen.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+  seek(f.n);
+}
+function toggle() {
+  if (!clip) return;
+  if (video.paused) { if (frame >= clip.frames - 2) seek(0); video.play(); } else video.pause();
+}
+function speed(d) { const s = $("speed"); s.selectedIndex = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex + d)); video.playbackRate = +s.value; }
+
+// the exact frame on screen, as the browser presents it
+function presented(_, meta) {
+  if (clip && !video.seeking) frame = Math.min(clip.frames - 1, Math.floor(meta.mediaTime * clip.fps + 0.5));
+  draw();
+  video.requestVideoFrameCallback(presented);
+}
+if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(presented);
+else {
+  const tick = () => { if (clip && !video.paused) { frame = Math.min(clip.frames - 1, Math.floor(video.currentTime * clip.fps)); draw(); } requestAnimationFrame(tick); };
+  tick();
+}
+video.onseeked = video.onloadeddata = () => draw();
+video.onplay = () => { $("play").textContent = "Pause"; };
+video.onpause = () => { $("play").textContent = "Play"; draw(); };
+video.onerror = () => { $("msg").textContent = "The browser could not play this clip."; };
+
+// ---------------------------------------------------------------- drawing
+function layout() {
+  const [w, h] = clip.size, r = view.getBoundingClientRect();
+  const s = Math.min(r.width / w, r.height / h) * zoom;
+  return { s: s, w: w * s, h: h * s, x: (r.width - w * s) / 2 + panX, y: (r.height - h * s) / 2 + panY };
+}
+function fit() { zoom = 1; panX = panY = 0; }
+
+function tag(text, x, y, bg, fg = "#101010") {
+  ctx.font = "600 12px system-ui, 'Segoe UI', sans-serif";
+  const w = ctx.measureText(text).width + 8;
+  y = Math.max(16, y);
+  ctx.fillStyle = bg; ctx.fillRect(x - 1, y - 16, w, 16);
+  ctx.fillStyle = fg; ctx.fillText(text, x + 3, y - 4);
+}
+
+// where a track is at this very video frame, between two tracker steps
+function between(k) {
+  const a = clip.seen[k], b = clip.seen[k + 1];
+  if (!b || frame === a.n || video.paused) return a.tracks;
+  const f = (frame - a.n) / (b.n - a.n), next = new Map(b.tracks.map(t => [t[0], t]));
+  return a.tracks.map(t => {
+    const u = next.get(t[0]);
+    return u ? t.map((v, i) => i >= 2 && i <= 5 ? v + (u[i] - v) * f : v) : t;
+  });
+}
+
+function draw() {
+  const dpr = devicePixelRatio || 1, r = view.getBoundingClientRect();
+  const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  if (!clip) return;
+  const L = layout(), k = at(), f = clip.seen[k];
+  if (video.readyState >= 2) ctx.drawImage(video, L.x, L.y, L.w, L.h);
+  const X = v => L.x + v * L.w, Y = v => L.y + v * L.h;
+  const rect = (b, c, width, dash = []) => {
+    ctx.strokeStyle = c; ctx.lineWidth = width; ctx.setLineDash(dash);
+    ctx.strokeRect(X(b[0]), Y(b[1]), (b[2] - b[0]) * L.w, (b[3] - b[1]) * L.h); ctx.setLineDash([]);
+  };
+
+  if ($("oZones").checked) for (const [name, p] of Object.entries(clip.zones)) {
+    ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))); ctx.closePath();
+    ctx.fillStyle = "rgb(242 184 75 / .10)"; ctx.fill(); ctx.strokeStyle = "rgb(242 184 75 / .8)"; ctx.lineWidth = 1; ctx.stroke();
+    const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cy = p.reduce((s, q) => s + q[1], 0) / p.length;
+    ctx.fillStyle = "#f2b84b"; ctx.font = "13px system-ui"; ctx.fillText(name.replaceAll("_", " "), X(cx), Y(cy));
+  }
+  if ($("oTrails").checked) {
+    const from = Math.max(0, k - 25), paths = new Map();
+    for (let i = from; i <= k; i++) for (const t of clip.seen[i].tracks) if (t[6]) {
+      if (!paths.has(t[0])) paths.set(t[0], []);
+      paths.get(t[0]).push([X((t[2] + t[4]) / 2), Y(t[5])]);
+    }
+    for (const [id, p] of paths) { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.strokeStyle = colour(id); ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  if ($("oDets").checked) for (const d of f.dets) {
+    rect(d.slice(1, 5), "rgb(255 255 255 / .75)", 1, [2, 3]);
+    ctx.fillStyle = "#fff"; ctx.font = "11px system-ui"; ctx.fillText(d[5].toFixed(2), X(d[1]) + 2, Y(d[4]) - 3);
+  }
+  if ($("oTracks").checked) for (const t of between(k)) {
+    if (!t[6] && !$("oHidden").checked) continue;
+    const c = colour(t[0]), other = picked != null && picked !== t[0];
+    ctx.globalAlpha = other ? .3 : t[6] ? 1 : .75;
+    rect(t.slice(2, 6), c, picked === t[0] ? 4 : 2, t[6] ? [] : [6, 5]);
+    tag(t[6] ? `${t[0]}` : `${t[0]} hidden`, X(t[2]), Y(t[3]), c);
+    ctx.globalAlpha = 1;
+  }
+  if ($("oTruth").checked && clip.labels) {
+    const l = clip.labels.reduce((a, b) => Math.abs(b.t - f.t) < Math.abs(a.t - f.t) ? b : a);
+    if (Math.abs(l.t - f.t) <= 1.05) for (const [name, b] of Object.entries(l.boxes)) {
+      const exact = Math.abs(l.t - f.t) < .06;
+      ctx.globalAlpha = exact ? 1 : .55;
+      rect(b, "#fff", 1, [1, 3]);
+      tag(b[4] ? name : `${name} mostly hidden`, X(b[0]), Y(b[3]) + 17, "#fff"); ctx.globalAlpha = 1;
+    }
+  }
+  $("clock").textContent = `${clock(f.t)} / ${clock(clip.seen.at(-1).t)}, step ${k + 1}/${clip.seen.length}`;
+  showNow(f); drawTime();
+}
+
+// ---------------------------------------------------------------- timeline
+const LANE = 13, TOP = 20, LEFT = 34;
+function sizeTime() { time.style.height = `${TOP + clip.lanes.length * LANE + 6}px`; drawTime(); }
+function drawTime() {
+  if (!clip) return;
+  const dpr = devicePixelRatio || 1, r = time.getBoundingClientRect(), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (time.width !== W || time.height !== H) { time.width = W; time.height = H; }
+  const c = tctx, X = n => LEFT + n / clip.frames * (r.width - LEFT - 6);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, r.width, r.height);
+  c.font = "11px system-ui, 'Segoe UI', sans-serif";
+  const secs = clip.seen.at(-1).t, gap = [1, 2, 5, 10, 20, 30, 60].find(g => secs / g <= r.width / 70) || 120;
+  for (let t = 0; t <= secs; t += gap) {
+    const x = Math.round(X(frameOf(t))) + .5;
+    c.strokeStyle = "#2d3338"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, TOP - 4); c.lineTo(x, r.height); c.stroke();
+    c.fillStyle = "#98a1a9"; c.fillText(clock(t).replace(/\.0$/, ""), x + 3, 10);
+  }
+  clip.lanes.forEach((l, i) => {
+    const y = TOP + i * LANE, dim = picked != null && picked !== l.id;
+    c.globalAlpha = dim ? .35 : 1;
+    c.fillStyle = "#98a1a9"; c.textAlign = "right"; c.fillText(l.id, LEFT - 7, y + 9); c.textAlign = "left";
+    c.fillStyle = colour(l.id);
+    for (const s of l.spans) {
+      const x = X(s.from), w = Math.max(1.5, X(s.to) - x);
+      if (s.seen) c.fillRect(x, y + 1, w, LANE - 4); else c.fillRect(x, y + 5, w, 1.5);
+    }
+    c.globalAlpha = 1;
+  });
+  c.fillStyle = "#ff6b5e";
+  for (const m of clip.mistakes) {
+    const x = X(frameOf(m.t));
+    c.beginPath(); c.moveTo(x - 4, TOP - 7); c.lineTo(x + 4, TOP - 7); c.lineTo(x, TOP - 1); c.fill();
+  }
+  const x = X(frame);
+  c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, r.height); c.stroke();
+}
+const frameOf = t => clip.seen.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a).n;
+function scrub(e) {
+  const r = time.getBoundingClientRect();
+  seek(Math.round((e.clientX - r.left - LEFT) / (r.width - LEFT - 6) * clip.frames));
+}
+time.onpointerdown = e => {
+  if (!clip) return;
+  if (e.offsetX < LEFT) return pick(clip.lanes[Math.floor((e.offsetY - TOP) / LANE)]?.id);
+  const resume = !video.paused;
+  video.pause(); time.setPointerCapture(e.pointerId); scrub(e);
+  time.onpointermove = scrub;
+  time.onpointerup = time.onpointercancel = () => { time.onpointermove = time.onpointerup = time.onpointercancel = null; if (resume) video.play(); };
+};
+
+// ---------------------------------------------------------------- side panel
+function pick(id) { picked = id == null || picked === id ? null : id; lastNow = ""; draw(); }
+let lastNow = "";
+function showNow(f) {
+  const key = JSON.stringify([clip.name, picked, f.mode, f.tracks.map(t => [t[0], t[6]])]);
+  if (key === lastNow) return;
+  lastNow = key;
+  const box = $("now");
+  box.replaceChildren(el("div", `Picture: ${f.mode}`, "note"));
+  if (!f.tracks.length) box.append(el("div", "Nobody tracked", "note"));
+  for (const t of f.tracks) {
+    const b = el("button", null, "row"), d = el("span", null, "dot");
+    d.style.background = colour(t[0]);
+    b.append(d, `${t[0]} ${t[1] ? "vehicle" : "person"}${t[6] ? "" : ", hidden"}`);
+    b.setAttribute("aria-current", picked === t[0]);
+    b.title = "Highlight this ID"; b.onclick = () => pick(t[0]);
+    box.append(b);
+  }
+}
+function showScores() {
+  const s = clip.score, box = $("scores");
+  box.replaceChildren(el("h2", clip.name.replaceAll("_", " ")));
+  if (!s) return box.append(el("div", "No labels for this clip, so mistakes are not known.", "note"));
+  const dl = el("dl");
+  for (const [k, v] of [["People and vehicles", s.people], ["ID switches", s.switches], ["Extra IDs", s.extra_ids],
+    ["Missed sightings", `${s.missed} of ${s.boxes}`], ["False tracks", s.false_ids], ["Identity score", s.idf1 ?? "none"]]) dl.append(el("dt", k), el("dd", v));
+  box.append(dl);
+}
+function showEvents() {
+  const box = $("events"); box.replaceChildren();
+  if (!clip.score) return box.append(el("div", "Not known", "note"));
+  if (!clip.mistakes.length) return box.append(el("div", "None found", "note"));
+  for (const m of clip.mistakes) {
+    const b = el("button", null, "row");
+    b.append(el("span", clock(m.t), "time"),
+      m.kind === "switch" ? `${m.who} changes from ID ${m.before} to ${m.id}` :
+      m.kind === "false" ? `ID ${m.id} is not a real object` :
+      `${m.who} not tracked${m.end > m.t ? ` until ${clock(m.end)}` : ""}`);
+    b.onclick = () => show(m);
+    box.append(b);
+  }
+}
+
+// ---------------------------------------------------------------- controls
+$("play").onclick = toggle; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
+$("start").onclick = () => seek(0);
+$("back5").onclick = () => clip && toTime(clip.seen[at()].t - 5); $("fwd5").onclick = () => clip && toTime(clip.seen[at()].t + 5);
+$("pmis").onclick = () => jump(-1); $("nmis").onclick = () => jump(1);
+$("fit").onclick = () => { fit(); draw(); };
+$("reload").onclick = () => clip && open(clip.name);
+$("speed").onchange = () => { video.playbackRate = +$("speed").value; };
+for (const id of ["oTracks", "oHidden", "oTrails", "oDets", "oTruth", "oZones"]) $(id).onchange = draw;
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("select")) return;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const act = { " ": toggle, ArrowLeft: () => step(-1), ArrowRight: () => step(1), ",": () => { video.pause(); seek(frame - 1); },
+    ".": () => { video.pause(); seek(frame + 1); }, j: () => $("back5").click(), l: () => $("fwd5").click(), n: () => jump(1), p: () => jump(-1),
+    "[": () => speed(-1), "]": () => speed(1), f: () => $("fit").click(), Home: () => seek(0), End: () => clip && seek(clip.frames - 1) }[key];
+  if (act) { e.preventDefault(); act(); }
+});
+// Space on a focused button would press it as well as play
+document.addEventListener("keyup", e => { if (e.key === " " && e.target.matches("button")) e.preventDefault(); });
+
+view.addEventListener("wheel", e => {
+  if (!clip) return;
+  e.preventDefault();
+  const r = view.getBoundingClientRect(), L = layout(), z = Math.max(1, Math.min(20, zoom * Math.exp(-e.deltaY * .0015)));
+  const mx = e.clientX - r.left, my = e.clientY - r.top, k = z / zoom;     // keep the spot under the pointer
+  const nx = mx - (mx - L.x) * k, ny = my - (my - L.y) * k;
+  zoom = z; panX = nx - (r.width - L.w * k) / 2; panY = ny - (r.height - L.h * k) / 2;
+  if (z === 1) panX = panY = 0;
+  draw();
+}, { passive: false });
+view.onpointerdown = e => {
+  if (!clip) return;
+  let x = e.clientX, y = e.clientY, moved = 0;
+  view.setPointerCapture(e.pointerId); view.classList.add("drag");
+  view.onpointermove = m => { panX += m.clientX - x; panY += m.clientY - y; moved += Math.abs(m.clientX - x) + Math.abs(m.clientY - y); x = m.clientX; y = m.clientY; draw(); };
+  view.onpointerup = view.onpointercancel = u => {
+    view.onpointermove = view.onpointerup = view.onpointercancel = null; view.classList.remove("drag");
+    if (moved > 4 || u.type === "pointercancel") return;
+    const L = layout(), r = view.getBoundingClientRect(), px = (u.clientX - r.left - L.x) / L.w, py = (u.clientY - r.top - L.y) / L.h;
+    const hit = clip.seen[at()].tracks.filter(t => px >= t[2] && px <= t[4] && py >= t[3] && py <= t[5]).sort((a, b) => (a[4] - a[2]) * (a[5] - a[3]) - (b[4] - b[2]) * (b[5] - b[3]))[0];
+    pick(hit ? hit[0] : null);
+  };
+};
+new ResizeObserver(() => { draw(); }).observe(view);
+start();
+</script>
+</body>
+</html>

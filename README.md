@@ -17,6 +17,7 @@ Run commands from this folder.
 | `tracker/config.py` | Every tunable number |
 | `tracker/kalman.py` | Motion filter, velocities per second |
 | `tracker/matching.py` | Overlap and assignment |
+| `tracker/look.py` | Compares clothing signatures |
 | `tracker/scene.py` | Colour / low-light / IR detection |
 | `tracker/tracker.py` | Matching stages and track lifecycle |
 | `adapters/detections.py` | LibreYOLO and RF-DETR input |
@@ -25,6 +26,9 @@ Run commands from this folder.
 | `adapters/appearance.py` | Clothing colours, to keep people apart |
 | `analytics/camera.py`, `cameras/*.json` | Zones and masks of each camera |
 | `analytics/zones.py` | Intrusion, loitering, unique counts |
+| `bench/ids.py`, `bench/labels/` | Scores identities: does everyone keep one ID? |
+| `bench/run.py`, `bench/clips.json` | Scores zone alerts |
+| `viewer/` | Local website to replay clips with the tracking drawn on top |
 
 ## Rules for using it
 
@@ -115,3 +119,36 @@ for each view.
 - `cameras/intersection.json`: zones and masks of the intersection camera.
 - The benchmark counts someone who moves on into a second zone once, and lists those
   extra alerts separately. A repeat alert in the same zone still counts as wrong.
+
+## Changes in v10
+
+- Fixed: a close-up of someone behind could delete the clear box of the person in front,
+  whose track then ended. A close-up no longer replaces anything much bigger than itself.
+- `bench/ids.py` scores identities against hand-made labels. Alerts hide ID changes, so
+  ten right clips in `bench/run.py` say little about the tracking.
+- `show_clip.py --record FILE` saves detections, so the tracker can be replayed in seconds.
+- `viewer/`: replay site with play, pause, stepping, a timeline per ID and a list of mistakes.
+
+## Changes in v11
+
+- Someone hidden behind a friend for up to 60 s keeps their ID when they come out beside
+  that friend. Clothes and the place next to the friend decide between several candidates.
+- Head or feet must stay where expected (`place_max`), so a track no longer jumps onto a
+  neighbour's box when its own box fails for a moment.
+- A weak box much narrower or wider than the person is ignored (`max_width_ratio`).
+- Upper and lower clothing are compared separately (`tracker/look.py`): a visible jacket is
+  enough. Clothes weigh more (`w_look`).
+- `bench/ids.py --shake 24` scores many slightly changed copies of every clip.
+
+## Replay site
+
+```
+python -m viewer.prepare CLIP [CLIP ...]     # once per clip: runs the detector, converts the video
+python -m viewer                             # then open http://localhost:8765
+```
+
+It runs the current tracker each time a clip opens, so "Rerun tracker" shows the effect of a
+code change at once. After changing `adapters/`, use `prepare --redo`. Mistakes are only known
+for clips with a file in `bench/labels/`. It listens on this computer only, and git ignores
+`viewer/data/`, which holds camera footage. Playback leaves out moments the camera dropped, so
+it can run slightly fast; the clock shows the recording's own time.

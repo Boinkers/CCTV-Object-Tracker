@@ -48,7 +48,8 @@ def _light_gain(frame: np.ndarray, det: Detections, i: int) -> float:
 
 
 def describe(frame: np.ndarray, det: Detections) -> np.ndarray:
-    """(N, SIZE) signatures, NaN for vehicles, tiny boxes and people mostly hidden.
+    """(N, SIZE) signatures: upper body, then lower body. A half that is mostly hidden is
+    NaN, and so are vehicles and tiny boxes.
 
     Only the part of a person not covered by a nearer box is used, so somebody
     half behind a friend is described by their own clothes, not the friend's.
@@ -65,8 +66,7 @@ def describe(frame: np.ndarray, det: Detections) -> np.ndarray:
         # sample a fixed grid, so large and small people cost the same
         gx = np.linspace(x1 + 0.12 * w, x2 - 0.12 * w, 20)
         gain = _light_gain(frame, det, i)
-        parts = []
-        for top, bottom in ((0.15, 0.48), (0.52, 0.88)):
+        for half, (top, bottom) in enumerate(((0.15, 0.48), (0.52, 0.88))):
             gy = np.linspace(y1 + top * h, y1 + bottom * h, 24)
             px, py = np.meshgrid(gx, gy)
             px, py = px.ravel(), py.ravel()
@@ -74,15 +74,9 @@ def describe(frame: np.ndarray, det: Detections) -> np.ndarray:
             for b in nearer:
                 free &= ~((px >= b[0]) & (px <= b[2]) & (py >= b[1]) & (py <= b[3]))
             if free.mean() < MIN_VISIBLE:
-                break
+                continue
             pixels = frame[py[free].astype(int), px[free].astype(int)]
             pixels = np.clip(pixels * gain, 0, 255).astype(np.uint8)
-            parts.append(_histogram(cv2.cvtColor(pixels[None], cv2.COLOR_BGR2HSV)[0]))
-        if len(parts) == 2:
-            out[i] = np.sqrt(np.concatenate(parts) / 2)     # unit length
+            colours = _histogram(cv2.cvtColor(pixels[None], cv2.COLOR_BGR2HSV)[0])
+            out[i, half * SIZE // 2:(half + 1) * SIZE // 2] = np.sqrt(colours / 2)
     return out
-
-
-def distance(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """(N, M) Hellinger distance: 0 same colours, 1 nothing in common."""
-    return np.sqrt(np.clip(1 - a @ b.T, 0, 1))

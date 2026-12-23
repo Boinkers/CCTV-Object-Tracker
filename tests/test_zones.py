@@ -86,6 +86,10 @@ def test_person_reappearing_beside_a_friend_does_not_alert_again():
     assert play([(3, [(1, 500), (2, 530)]), *walk, (3, [(1, 720), (3, 750)])]) == [1, 2]
 
 
+def test_recognised_after_hiding_anywhere_in_the_zone_does_not_alert_again():
+    assert play([(3, [(1, 420)]), (20, []), (3, [(1, 780)])]) == [1]
+
+
 def test_newcomers_joining_a_group_always_alert():
     # nobody vanished: 3 is new. One vanished: only one of two newcomers is excused
     assert play([(3, [(1, 500), (2, 530)]), (3, [(1, 500), (2, 530), (3, 560)])]) == [1, 2, 3]

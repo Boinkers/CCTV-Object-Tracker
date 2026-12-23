@@ -66,6 +66,9 @@ class TrackerConfig:
     leave_free: float = 1.3       # price of leaving a track unmatched
     max_cost_high: float = 0.95
     max_cost_low: float = 0.70
+    max_width_ratio: float = 2.0  # weak boxes: a sudden sliver belongs to something else
+    place_max: float = 0.20       # how far head and feet may both be off, in heights
+    place_grow: float = 1.0       # more for each second hidden
     low_max_lost_s: float = 0.5   # weak boxes only extend recently seen tracks
     last_seen_min_iou: float = 0.30
     part_min: float = 0.35        # smallest visible share of a person still recognised
@@ -84,11 +87,18 @@ class TrackerConfig:
     reversal_stop_s: float = 1.0     # ...for this long may really turn back
 
     # Clothing colours (people, colour pictures only)
-    w_look: float = 1.0
+    w_look: float = 1.5
     look_same: float = 0.30          # typical distance for the same person
     look_range: float = 0.35         # this much further apart costs the full weight
     look_veto_lost: float = 0.45     # clearly someone else, for a person who was hidden
     look_memory: float = 0.9         # share of the old signature kept per clean view
+
+    # People hidden behind each other
+    rejoin_s: float = 60.0           # who vanished beside a friend may come out beside them this late
+    rejoin_after_s: float = 0.5      # and not sooner: until then the normal matching decides
+    beside_reach: float = 1.0        # distance between feet, in heights
+    w_place: float = 0.15            # cost per height away from the old place beside the friend
+    rejoin_max: float = 0.70
 
     # Lifecycle
     shadow_hits: int = 8             # hits needed by a newcomer on top of a known person

@@ -60,3 +60,11 @@ def test_closeup_adds_small_people_but_not_pieces_of_a_car():
     close = raw([wheel, person, big], [[0, 0, .9], [.7, 0, 0], [.9, 0, 0]], True)
     out = fake([car, close])(np.zeros((1280, 1280, 3), np.uint8), closeup=(640, 0, 640))
     assert sorted(out.xyxy.round().tolist()) == [[720, 80, 1200, 320], [1140, 400, 1170, 480]]
+
+
+def test_closeup_of_someone_behind_keeps_the_person_in_front():
+    # the head behind overlaps the person in front, who is far too big for a close-up
+    front = raw([[200, 40, 240, 150]], [[.8, 0, 0]], True)         # 800..960 x 160..600
+    behind = raw([[140, 60, 180, 130]], [[.4, 0, 0]], True)        # 920..1000 x 120..260
+    out = fake([front, behind])(np.zeros((1280, 1280, 3), np.uint8), closeup=(640, 0, 640))
+    assert sorted(out.xyxy.round().tolist()) == [[800, 160, 960, 600], [920, 120, 1000, 260]]

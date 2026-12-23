@@ -1,8 +1,9 @@
 import numpy as np
 
-from adapters.appearance import describe, distance
+from adapters.appearance import describe
 from adapters.detections import PERSON, Detections, drop_spots
 from tracker import SceneMode, SceneState, Tracker
+from tracker.look import look_distance
 
 RED, BLUE = (40, 40, 200), (200, 60, 40)
 
@@ -24,16 +25,25 @@ def scene(people, size=(640, 360), light=1.0):
 def test_same_clothes_match_in_different_light():
     a = describe(*scene([(200, 200, RED), (400, 200, BLUE)]))
     b = describe(*scene([(200, 200, RED), (400, 200, BLUE)], light=0.6))
-    d = distance(a, b)
+    d = np.stack([look_distance(x, b) for x in a])
     assert max(d[0, 0], d[1, 1]) + 0.2 < min(d[0, 1], d[1, 0])
 
 
 def test_half_hidden_person_is_described_by_own_clothes():
     alone = describe(*scene([(200, 200, RED)]))
     img, det = scene([(200, 200, RED), (215, 210, BLUE)])        # blue stands in front
-    assert distance(alone, describe(img, det)[:1])[0, 0] < 0.2
+    assert look_distance(alone[0], describe(img, det)[:1])[0] < 0.2
     img, det = scene([(200, 200, RED), (203, 210, BLUE)])
     assert np.isnan(describe(img, det)[0]).all()                   # too little left to see
+
+
+def test_a_visible_jacket_is_enough_and_missing_halves_are_ignored():
+    alone = describe(*scene([(200, 200, RED), (400, 200, BLUE)]))
+    jacket = describe(*scene([(200, 200, RED)]))
+    jacket[:, jacket.shape[1] // 2:] = np.nan                      # legs hidden
+    d = look_distance(jacket[0], alone)
+    assert d[0] < 0.1 and d[1] > 0.6
+    assert np.isnan(look_distance(np.full_like(alone[0], np.nan), alone)).all()
 
 
 def run(mode):
