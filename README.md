@@ -1,0 +1,117 @@
+# Day/night CCTV tracker
+
+Multi-object tracker for people and vehicles. Works with any detector that gives
+boxes, scores and classes. The core needs only NumPy and SciPy.
+
+```
+pip install numpy scipy pytest
+python -m pytest                   # unit and scene tests
+python -m tests.montecarlo 200     # every scene over many random seeds
+python show_clip.py clip.mp4 --model model.onnx --camera cameras/front_road.json
+```
+
+Run commands from this folder.
+
+| File | Purpose |
+|---|---|
+| `tracker/config.py` | Every tunable number |
+| `tracker/kalman.py` | Motion filter, velocities per second |
+| `tracker/matching.py` | Overlap and assignment |
+| `tracker/scene.py` | Colour / low-light / IR detection |
+| `tracker/tracker.py` | Matching stages and track lifecycle |
+| `adapters/detections.py` | LibreYOLO and RF-DETR input |
+| `adapters/onnx_yolo.py` | Runs exported `.onnx` models |
+| `adapters/closeup.py` | Picks one small area per frame to look at again |
+| `adapters/appearance.py` | Clothing colours, to keep people apart |
+| `analytics/camera.py`, `cameras/*.json` | Zones and masks of each camera |
+| `analytics/zones.py` | Intrusion, loitering, unique counts |
+
+## Rules for using it
+
+- One `Tracker` per camera, or per lens of a dual-lens camera.
+- Call `update()` for every processed frame, even with no detections.
+- Set the detector's confidence to about 0.05-0.10. Higher discards the weak
+  boxes used to follow people through dim areas.
+- `Tracker.update()` also returns tracks that are briefly hidden; check `observed`.
+- Below 2 FPS a track may not be confirmed.
+
+All thresholds are starting points tuned on simulated scenes, not real footage.
+
+## Changes in v2
+
+- Tracks end once a vehicle or person has had time to leave the picture
+  (`_drop_exited`). This needs `frame_size`: `from_libreyolo` sets it, and
+  `from_rfdetr` now requires it.
+- Vehicles cannot match a detection that means an instant U-turn (`can_flip`).
+- Boxes with a nearer object in front are trusted less (`blocked_noise`).
+- A zone visit ends when its owner leaves the picture, so the next arrival counts.
+- `python -m tests.road 200` measures these cases.
+
+## Changes in v3
+
+- `_split_reversed`: a moving vehicle whose track suddenly travels the other way
+  is a different vehicle. The old ID returns to where it was, the new one gets
+  its own. Covers one box sliding between passing cars, and exits behind trees.
+- `tests/data/` holds detector boxes from a real clip as a permanent test.
+- `show_clip.py` uses YOLOv9-s at 640 unless told otherwise.
+
+## Changes in v4
+
+- `adapters/onnx_yolo.py` runs exported `.onnx` models directly and recognises
+  both box layouts (corners, or centre plus size).
+- `tiles=N` also checks N overlapping squares, for wide panoramas.
+- `show_clip.py` takes `--model`, `--tiles` and `--size`. `try_clip.py` is gone.
+
+## Changes in v5
+
+- A fast vehicle can no longer be matched to a box behind it, even for one frame.
+- People found again after a gap must be within walking or jogging reach.
+- With `tiles`, small boxes from the shrunken whole picture only count where no
+  square found anything. They were often one box around two people.
+- ONNX threads no longer spin while idle. CUDA is used if `onnxruntime-gpu` works.
+- Known limit: IDs still swap when several people stand close together.
+
+## Changes in v6
+
+- Clothing colours help decide who is who. Set `det.looks = describe(frame, det)`
+  before `Tracker.update()`. Ignored on infra-red pictures.
+- `drop_spots(det, spots)` and `show_clip.py --ignore x1,y1,x2,y2` remove
+  detections that sit exactly on a known false-alarm spot. People walking past
+  the spot still count. `show_clip.py` suggests spots for things that never moved.
+- A newcomer mostly on top of a known person needs 8 hits instead of 3.
+- One box around two people who each have their own box is dropped.
+- Known limit: people hidden for more than 3 s get a new ID, and swaps can still
+  happen when several people overlap for a long time.
+
+## Changes in v7
+
+- `show_clip.py --camera cameras/front_road.json` applies zones and masks, draws the zones,
+  and lists the alerts the clip would have raised.
+- No repeat "enter" alert for a person who vanishes beside others and reappears
+  beside them within 60 s, or who steps out and back in within 30 s. Each vanished
+  person excuses one newcomer at most, so real arrivals still alert.
+
+## Changes in v8
+
+Nothing here is set per camera. Only zones and masks differ, because they are drawn
+for each view.
+
+- Squares are worked out from the picture's shape (`squares()`); `--tiles` is gone.
+- `adapters/closeup.py` looks again, in full detail, at one small moving spot per
+  frame. It needs the original resolution, so give `show_clip.py` the original file.
+- `--fps` (default 5) sets how many frames per second are processed.
+- A person whose legs vanish or reappear keeps their ID (`_match_parts`).
+- Known limit: a person's shadow on a wall can look like a person. Keep walls out
+  of the zones, or mask them.
+
+## Changes in v9
+
+- Someone at the very edge of a zone (closer than 5% of their height) only alerts
+  after staying 2 s; clearly inside alerts at once. Zone edges along the picture's border
+  do not count as edges. Same rule for every camera: `edge`, `edge_s` in `ZoneMonitor`.
+- `movement_masks` in a camera file: areas such as trees where the close-up ignores
+  movement. People and vehicles there are still detected. No effect on pictures too small
+  for a close-up, such as 640x480.
+- `cameras/intersection.json`: zones and masks of the intersection camera.
+- The benchmark counts someone who moves on into a second zone once, and lists those
+  extra alerts separately. A repeat alert in the same zone still counts as wrong.

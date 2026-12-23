@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+bench/output/
+weights/
+*.onnx
+*.pt
+*.mp4
+.env
