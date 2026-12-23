@@ -140,6 +140,12 @@ for each view.
   enough. Clothes weigh more (`w_look`).
 - `bench/ids.py --shake 24` scores many slightly changed copies of every clip.
 
+## Changes in v12
+
+- An old ID is only given back to someone who was hidden behind a friend, both when they
+  vanished and when they came out (`hidden_share`). In v11, standing near a friend was
+  enough, which gave strangers in busy streets each other's IDs.
+
 ## Replay site
 
 ```

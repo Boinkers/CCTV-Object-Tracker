@@ -54,3 +54,10 @@ def test_a_weak_sliver_beside_someone_does_not_drag_their_track_away():
         det = Detections(a[:, :4], a[:, 4], np.zeros(1, int), np.zeros(1, int), (1920, 1080))
         ids += [t.id for t in trk.update(det, f / 5) if t.observed and f >= 20]
     assert set(ids) == {1}
+
+
+def test_a_stranger_who_appears_near_someone_does_not_inherit_an_id():
+    # 1 is lost while walking near the friend, never behind them; later a stranger is there
+    near = [(x, 590, 100, .9) for x in np.linspace(900, 665, 20)]
+    out = track([[FRIEND, p] for p in near] + [[FRIEND]] * 30 + [[FRIEND, (665, 590, 100, .9)]] * 8)
+    assert max(out[-1].values()) == 3

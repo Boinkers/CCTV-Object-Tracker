@@ -5,7 +5,7 @@ Python multi-object tracker (people and vehicles) for 24/7 CCTV, day and night.
 use all of it, detection code included, in place of its current tracker. Live streams, MQTT
 and alert features belong to that project.
 Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
-`README.md` has the file map and the change history (v2 to v11).
+`README.md` has the file map and the change history (v2 to v12).
 
 ## Rules from the owner
 
@@ -47,7 +47,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 72 tests, about 40 s
+python -m pytest -q                 # 73 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx
@@ -95,19 +95,35 @@ original resolution: the close-up needs the detail.
 - Measured in v11 with `--shake`: matching "same place" boxes before all others, and strong
   and weak boxes in one round (both much worse: weak boxes in a crowd are junk); not learning
   clothes that differ (lucky at one value only); a slow clothing memory to swap IDs back.
+- Measured in v12: searching less far for missing people whose clothes are unknown. Better on
+  MOT17's supplied boxes (+3 IDF1), no gain on real video, and worse in simulated infra-red.
 
 `OC-SORT` path repair and direction cost are still in, but never showed a clear benefit.
 
 ## Identity results (5 FPS, `bench/ids.py`)
 
-| 10 clips, 38 people and vehicles | v9 | v10 | v11 |
-|---|---|---|---|
-| ID switches, clips as recorded | 26 | 14 | 6 |
-| IDF1, clips as recorded | 0.804 | 0.872 | 0.949 |
-| ID switches, average of 48 shaken replays | - | 16.1 | 9.9 |
-| Extra IDs, shaken | - | 13.5 | 7.5 |
-| Missed, shaken | - | 48.9 | 51.6 |
-| IDF1, shaken | - | 0.846 | 0.897 |
+| 10 clips, 38 people and vehicles | v9 | v10 | v11 | v12 |
+|---|---|---|---|---|
+| ID switches, clips as recorded | 26 | 14 | 6 | 7 |
+| IDF1, clips as recorded | 0.804 | 0.872 | 0.949 | 0.942 |
+| ID switches, average of 48 shaken replays | - | 16.1 | 9.9 | 10.9 |
+| Extra IDs, shaken | - | 13.5 | 7.5 | 8.6 |
+| IDF1, shaken | - | 0.846 | 0.897 | 0.885 |
+
+v12 gives up a little here to stop merging strangers. Local test on the public MOT training
+videos at 5 FPS, IDF1, best result of each other tracker (LibreYOLO's versions, defaults):
+
+| | v11 | v12 | ByteTrack | OC-SORT | BoT-SORT |
+|---|---|---|---|---|---|
+| MOT17 fixed cameras, our detector | 44.7 | 48.1 | 45.6 | 41.7 | 48.0 |
+| MOT17 moving cameras, our detector | 42.6 | 44.5 | 34.4 | 34.9 | 51.1 |
+| MOT20 dense crowds, our detector | 16.9 | 17.5 | 21.0 | 14.8 | 21.8 |
+| MOT17 fixed cameras, supplied boxes | 55.1 | 57.3 | 63.0 | 59.4 | 62.3 |
+
+- The detector (YOLOv9-s at 320) misses about 60 % of the people in MOT17 and 87 % in MOT20.
+- Matching a visible person is right 93-98 % of the time; finding someone again after a gap
+  is wrong in 28-97 % of cases among strangers, more the longer the gap.
+- MOT data and scripts live outside this project, for local tests only. Do not tune on them.
 
 The labels were made by Claude from v10's detections and are not yet confirmed by the owner.
 The rules were tuned on these same clips: new footage of groups is the real test.
@@ -118,6 +134,7 @@ Remaining errors, worst first:
 - `20261122000002` at 22 s: someone walks in past a man standing at the picture's edge and
   takes his ID. `20261122000120` at 42 s: one box around three people hands its ID on. Both
   are infra-red, where clothing colours do not help.
+- `622-front_road`: hidden beside, not behind, a friend for 7 s, new ID.
 - All 5 false tracks are one shape: leaves and a wall, seen as a person (Front Road).
 
 ## Alerts and open problems (v9, 5 FPS)
@@ -135,8 +152,8 @@ the Front Road clips, so new cameras are the real test.
 - `*20261121234816.mp4`: man in white in street-light glare alerts about 5 s after he
   appears. Lower night exposure or WDR on the camera may help more than code.
 - IDs still swap when several people hug or overlap for long; zone alerts hide this.
-- The 200 ms limit is for detection only, not for reading, tracking or alerts (owner's
-  rule). Detector on the laptop, one clip at a time: 180-200 ms per frame at 5120x1440,
+- **The 200 ms limit is on hold (owner, 2026-12-23): choose for accuracy first.** When it
+  returns, it is for detection only, not for reading, tracking or alerts. Detector on the laptop, one clip at a time: 180-200 ms per frame at 5120x1440,
   127-139 ms at 2688x1520. Runs in parallel show far higher times.
   Untried idea: export the model with batch input and run all views in one call.
 - `example_rtsp.py` has not been tested on a live camera.
@@ -144,7 +161,8 @@ the Front Road clips, so new cameras are the real test.
 
 ## Next steps
 
-1. False tracks on still background, then the remaining ID errors listed above.
-2. Compare with ByteTrack, OC-SORT and BoT-SORT on the same detections, then on public data.
-3. Batch input for the detector (tested, about 2.5 times faster, same results; not merged).
-4. Benchmark LibreYOLO and RF-DETR sizes against each other.
+1. Larger detectors, judged on accuracy (LibreYOLO and RF-DETR sizes). An RTX 5050 is ready
+   for this, but wait for the owner's go-ahead.
+2. Finding people again after a gap: fewer wrong matches among strangers.
+3. False tracks on still background.
+4. Batch input for the detector (tested, about 2.5 times faster, same results; not merged).

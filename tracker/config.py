@@ -94,9 +94,9 @@ class TrackerConfig:
     look_memory: float = 0.9         # share of the old signature kept per clean view
 
     # People hidden behind each other
-    rejoin_s: float = 60.0           # who vanished beside a friend may come out beside them this late
+    rejoin_s: float = 60.0           # who vanished behind a friend may come out from there this late
     rejoin_after_s: float = 0.5      # and not sooner: until then the normal matching decides
-    beside_reach: float = 1.0        # distance between feet, in heights
+    hidden_share: float = 0.4        # of their box on the friend's box, when lost and when back
     w_place: float = 0.15            # cost per height away from the old place beside the friend
     rejoin_max: float = 0.70
 

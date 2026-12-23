@@ -369,24 +369,30 @@ class Tracker:
                 self._name(trk)
 
     def _neighbours(self, i: int) -> dict[int, np.ndarray]:
-        """Who stood beside track i when it was last seen, and where it was from them."""
+        """Who was in front of track i, or behind it, when it was last seen, and where it
+        was from them. Merely standing near counts for nothing: in a busy street that is
+        everyone."""
         a = self.tracks[i].last_obs
         return {t.id: a[:2] - t.last_obs[:2] for t in self.tracks
                 if t is not self.tracks[i] and t.confirmed and t.group == Group.PERSON
-                and self._beside(a, t.last_obs)}
+                and self._touching(a, t.last_obs) >= self.cfg.hidden_share}
 
-    def _beside(self, a: np.ndarray, b: np.ndarray) -> bool:
-        feet = np.hypot(a[0] - b[0], a[1] + a[3] / 2 - b[1] - b[3] / 2)
-        return feet <= self.cfg.beside_reach * max(a[3], b[3])
+    def _touching(self, a: np.ndarray, b: np.ndarray) -> float:
+        """Share of box a that lies on box b, both a tenth wider than they are."""
+        w = min(a[2], b[2]) * 1.2
+        w = min(w, (a[2] + b[2]) * 0.6 - abs(a[0] - b[0]))
+        h = min(a[3], b[3], (a[3] + b[3]) / 2 - abs(a[1] - b[1]))
+        return max(0.0, w) * max(0.0, h) / (a[2] * a[3])
 
     def _name(self, trk: Track) -> None:
-        """Give a new track its ID. Someone who vanished beside a friend and comes out
-        beside that friend again gets the old one: newcomers arrive from elsewhere. With
+        """Give a new track its ID. Someone who vanished behind a friend and comes out
+        from behind that friend gets the old one: newcomers arrive from elsewhere. With
         several candidates, clothes and the place next to the friend decide."""
         c, best, best_d = self.cfg, None, np.inf
         if trk.group == Group.PERSON:
             here = {t.id: trk.first_box[:2] - t.last_obs[:2] for t in self.tracks if t.confirmed and t.group == Group.PERSON
-                    and not t.missed_steps and self._beside(trk.first_box, t.last_obs)}
+                    and not t.missed_steps
+                    and self._touching(trk.first_box, t.last_obs) >= c.hidden_share}
             waiting = [t for t in self.tracks if t.confirmed and t.group == Group.PERSON
                        and t.lost_for >= c.rejoin_after_s]
             for old in self._gone + waiting:
