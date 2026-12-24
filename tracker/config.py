@@ -100,6 +100,12 @@ class TrackerConfig:
     w_place: float = 0.15            # cost per height away from the old place beside the friend
     rejoin_max: float = 0.70
 
+    # Background that looks like a person
+    backdrop_alike: float = 0.93     # likeness to an earlier picture; real arrivals stay below 0.90
+    backdrop_times: int = 3          # earlier pictures needed
+    backdrop_age_s: float = 4.0      # at least this old
+    backdrop_memory_s: float = 60.0  # as long as adapters/background.py keeps pictures
+
     # Lifecycle
     shadow_hits: int = 8             # hits needed by a newcomer on top of a known person
     shadow_share: float = 0.6

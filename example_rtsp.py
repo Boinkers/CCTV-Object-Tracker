@@ -8,6 +8,7 @@ import time
 import cv2
 
 from adapters.appearance import describe
+from adapters.background import Background
 from adapters.closeup import CloseUp
 from adapters.onnx_yolo import OnnxYolo
 from analytics.camera import Camera
@@ -19,6 +20,7 @@ FPS = 5
 
 def main(url: str, model: str, camera: str) -> None:
     detector, tracker, scene = OnnxYolo(model), Tracker(), SceneMonitor()
+    background = Background()
     cam = Camera.load(camera)
     closeup = CloseUp(min(detector.size), cam.movement_masks)
     zones = last = None
@@ -40,6 +42,7 @@ def main(url: str, model: str, camera: str) -> None:
             zones = ZoneMonitor(cam.zones_for(frame.shape[1], frame.shape[0]))
         det = cam.drop_masked(detector(frame, closeup.choose(frame, last, tracker.tracks, now)))
         det.looks, last = describe(frame, det), det
+        det.past = background.compare(frame, det, now)
         for event in zones.update(tracker.update(det, now, scene.update(frame, now)), now):
             print(event, flush=True)
 

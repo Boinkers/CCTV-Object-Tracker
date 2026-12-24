@@ -5,7 +5,7 @@ Python multi-object tracker (people and vehicles) for 24/7 CCTV, day and night.
 use all of it, detection code included, in place of its current tracker. Live streams, MQTT
 and alert features belong to that project.
 Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
-`README.md` has the file map and the change history (v2 to v12).
+`README.md` has the file map and the change history (v2 to v13).
 
 ## Rules from the owner
 
@@ -47,7 +47,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 73 tests, about 40 s
+python -m pytest -q                 # 77 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx
@@ -70,6 +70,7 @@ original resolution: the close-up needs the detail.
 1. `adapters/onnx_yolo.py`: whole picture + overlapping squares (from the picture's
    shape) + one close-up chosen by `adapters/closeup.py`; merges the boxes.
 2. `adapters/appearance.py`: clothing-colour signature from the uncovered part of a person.
+   `adapters/background.py`: did each spot look the same during the last minute?
 3. `tracker/tracker.py`: Kalman prediction, then matching stages: strong boxes, weak
    boxes, last-seen place, half-visible people, newcomers. Then `_split_reversed`,
    `_drop_exited`, confirmation (3 hits in 2 s).
@@ -125,6 +126,25 @@ videos at 5 FPS, IDF1, best result of each other tracker (LibreYOLO's versions, 
   is wrong in 28-97 % of cases among strangers, more the longer the gap.
 - MOT data and scripts live outside this project, for local tests only. Do not tune on them.
 
+**v13** (labels extended with two people and earlier sightings on `20261121234816`, so compare
+only within this table):
+
+| Shaken replays, new labels | v12 | v13 |
+|---|---|---|
+| False tracks | 4.9 | 0.0 |
+| ID switches | 10.9 | 10.5 |
+| Missed, of 875 | 70.6 | 69.9 |
+| IDF1 | 0.876 | 0.898 |
+
+- Background rule: leaves score 0.95-1.00 in likeness to earlier pictures, 2236 real new
+  people at most 0.90; the limit is 0.93. With the detector blind for the first 10-20 s, one
+  person in over 5000 cases was held back, for 1.2 s. It cannot help just after the start,
+  when there is no earlier picture.
+- YOLOX-M (640 input, tested, not adopted): IDF1 57.7 on MOT17 fixed cameras and 48.7 on
+  MOT20 (YOLOv9-s: 48.1 and 17.5), and it sees people up to 10 s earlier on our clips. But
+  before v13 only 6 of 10 clips had the right alerts (false vehicles, repeats). Its input is
+  BGR 0-255 with padding right and below, unlike YOLOv9.
+
 The labels were made by Claude from v10's detections and are not yet confirmed by the owner.
 The rules were tuned on these same clips: new footage of groups is the real test.
 Object names are visits: someone who leaves and returns a minute later is a new object.
@@ -135,7 +155,7 @@ Remaining errors, worst first:
   takes his ID. `20261122000120` at 42 s: one box around three people hands its ID on. Both
   are infra-red, where clothing colours do not help.
 - `622-front_road`: hidden beside, not behind, a friend for 7 s, new ID.
-- All 5 false tracks are one shape: leaves and a wall, seen as a person (Front Road).
+- `20261121234816`: two people in white, far off in the glare from 42 s, are never tracked.
 
 ## Alerts and open problems (v9, 5 FPS)
 
@@ -161,8 +181,7 @@ the Front Road clips, so new cameras are the real test.
 
 ## Next steps
 
-1. Larger detectors, judged on accuracy (LibreYOLO and RF-DETR sizes). An RTX 5050 is ready
-   for this, but wait for the owner's go-ahead.
+1. Larger detectors, judged on accuracy (YOLOX-L and X, other LibreYOLO and RF-DETR sizes).
+   An RTX 5050 is ready for this, but wait for the owner's go-ahead.
 2. Finding people again after a gap: fewer wrong matches among strangers.
-3. False tracks on still background.
-4. Batch input for the detector (tested, about 2.5 times faster, same results; not merged).
+3. Batch input for the detector (tested, about 2.5 times faster, same results; not merged).

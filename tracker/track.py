@@ -36,6 +36,7 @@ class Track:
     still_since: tuple[float, np.ndarray] | None = None
     saved: KalmanState | None = None                # filter at last observation
     missed_steps: int = 0
+    backdrop: bool = False           # looks like part of the background, see Tracker
     first_box: np.ndarray | None = None             # where it was first seen
     beside: dict = field(default_factory=dict)      # who stood next to it when it vanished
     run: deque = field(default_factory=lambda: deque(maxlen=60))   # observations since a gap
