@@ -24,7 +24,6 @@ Run commands from this folder.
 | `adapters/onnx_yolo.py` | Runs exported `.onnx` models |
 | `adapters/closeup.py` | Picks one small area per frame to look at again |
 | `adapters/appearance.py` | Clothing colours, to keep people apart |
-| `adapters/background.py` | Did this spot look the same before? Tells leaves from people |
 | `analytics/camera.py`, `cameras/*.json` | Zones and masks of each camera |
 | `analytics/zones.py` | Intrusion, loitering, unique counts |
 | `bench/ids.py`, `bench/labels/` | Scores identities: does everyone keep one ID? |
@@ -149,13 +148,14 @@ for each view.
 
 ## Changes in v13
 
-- Background that looks like a person, such as leaves against a wall, no longer becomes a
-  track. `adapters/background.py` keeps a small picture every 2 s for a minute. A new person
-  is refused while the spot looks exactly as it did when nobody was tracked there. They are
-  accepted as soon as the picture there changes.
-- For this, set `det.past = background.compare(frame, det, t)` before `Tracker.update()`, as
-  `show_clip.py` does. Without it the tracker works as before. Fixed cameras only: on a moving
-  camera no spot stays the same, so the rule never applies.
+- Added a rule that refused background such as leaves as a person. Removed again in v14.
+
+## Changes in v14
+
+- Removed v13's background rule, with `adapters/background.py` and `det.past`. The tracker does
+  not work around scenery: exclude trees, posts and the like with zones. Scenery that the
+  detector takes for a person can get a track again; zones keep it from raising an alert.
+  If your code sets `det.past`, delete that line.
 
 ## Replay site
 

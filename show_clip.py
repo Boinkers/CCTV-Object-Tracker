@@ -13,7 +13,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 from adapters.appearance import describe
-from adapters.background import Background
 from adapters.closeup import CloseUp
 from adapters.detections import drop_spots
 from analytics.camera import Camera
@@ -66,7 +65,7 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
     detect, names, about, model_size = load_detector(model, size_in)
     cam = Camera.load(camera) if camera else None
     closeup = CloseUp(model_size, cam.movement_masks if cam else None) if model_size else None
-    tracker, scene, background = Tracker(), SceneMonitor(), Background()
+    tracker, scene = Tracker(), SceneMonitor()
     clip = cv2.VideoCapture(path)
     source_fps = clip.get(cv2.CAP_PROP_FPS) or 10
     fps = min(target_fps, source_fps)
@@ -114,7 +113,6 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
         state = scene.update(frame, now)
         d = time.perf_counter()
         det.looks = describe(frame, det)
-        det.past = background.compare(frame, det, now)
         x = time.perf_counter()
         recorded.append((clock.count - 1, now, det, state))
         tracks = tracker.update(det, now, state)

@@ -5,7 +5,7 @@ Python multi-object tracker (people and vehicles) for 24/7 CCTV, day and night.
 use all of it, detection code included, in place of its current tracker. Live streams, MQTT
 and alert features belong to that project.
 Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
-`README.md` has the file map and the change history (v2 to v13).
+`README.md` has the file map and the change history (v2 to v14).
 
 ## Rules from the owner
 
@@ -13,6 +13,9 @@ Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
 - **Never write code or tune settings for one specific camera.** Everything must apply
   equally to all cameras and follow from the picture itself. Only zones and masks differ
   per camera; they are data, in `cameras/*.json`.
+- **Never compensate in code for trees or other scenery detected as a person.** Exclude them
+  with zones. Never optimise for one camera to get a score right: admit it when a result is not
+  100 %. The integrity of the code matters more than the score.
 - Error costs, worst first: missed person, false alert, repeat alert from an ID change.
   Target: zero false alerts, and an alert within 5 s of someone entering a zone.
 - For now, test only on the laptop (Dell Precision 5550, i9, 64 GB, Quadro T2000 4 GB,
@@ -47,7 +50,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 77 tests, about 40 s
+python -m pytest -q                 # 73 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx
@@ -70,7 +73,6 @@ original resolution: the close-up needs the detail.
 1. `adapters/onnx_yolo.py`: whole picture + overlapping squares (from the picture's
    shape) + one close-up chosen by `adapters/closeup.py`; merges the boxes.
 2. `adapters/appearance.py`: clothing-colour signature from the uncovered part of a person.
-   `adapters/background.py`: did each spot look the same during the last minute?
 3. `tracker/tracker.py`: Kalman prediction, then matching stages: strong boxes, weak
    boxes, last-seen place, half-visible people, newcomers. Then `_split_reversed`,
    `_drop_exited`, confirmation (3 hits in 2 s).
@@ -87,7 +89,12 @@ original resolution: the close-up needs the detail.
 - 15 FPS gave no better tracking than 5 FPS, at three times the cost. 5 FPS is the default.
 - Any test scorer must skip moments when two objects coincide, or it reports false swaps.
 
-## Tried and removed (no measured benefit)
+## Tried and removed
+
+- v13's background rule (refuse a person where the picture looks as it did before): it worked, but
+  breaks the owner's rule on scenery. Removed in v14; do not bring it back.
+
+No measured benefit:
 
 - Recognising people by clothing after more than 3 s hidden: colours change too much with
   street light.
@@ -126,20 +133,16 @@ videos at 5 FPS, IDF1, best result of each other tracker (LibreYOLO's versions, 
   is wrong in 28-97 % of cases among strangers, more the longer the gap.
 - MOT data and scripts live outside this project, for local tests only. Do not tune on them.
 
-**v13** (labels extended with two people and earlier sightings on `20261121234816`, so compare
+**v13 and v14** (labels extended with two people and earlier sightings on `20261121234816`, so compare
 only within this table):
 
-| Shaken replays, new labels | v12 | v13 |
+| Shaken replays, new labels | v14 (same code as v12) | v13 |
 |---|---|---|
 | False tracks | 4.9 | 0.0 |
 | ID switches | 10.9 | 10.5 |
 | Missed, of 875 | 70.6 | 69.9 |
 | IDF1 | 0.876 | 0.898 |
 
-- Background rule: leaves score 0.95-1.00 in likeness to earlier pictures, 2236 real new
-  people at most 0.90; the limit is 0.93. With the detector blind for the first 10-20 s, one
-  person in over 5000 cases was held back, for 1.2 s. It cannot help just after the start,
-  when there is no earlier picture.
 - YOLOX-M (640 input, tested, not adopted): IDF1 57.7 on MOT17 fixed cameras and 48.7 on
   MOT20 (YOLOv9-s: 48.1 and 17.5), and it sees people up to 10 s earlier on our clips. But
   before v13 only 6 of 10 clips had the right alerts (false vehicles, repeats). Its input is

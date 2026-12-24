@@ -24,15 +24,13 @@ class Detections:
     groups: np.ndarray      # (N,) PERSON or VEHICLE
     frame_size: tuple[int, int] | None = None   # (width, height); lets tracks end at the edge
     looks: np.ndarray | None = None             # clothing colours, see adapters/appearance.py
-    past: tuple[np.ndarray, np.ndarray] | None = None   # did it look so before? adapters/background.py
 
     def __len__(self) -> int:
         return len(self.scores)
 
     def take(self, idx) -> "Detections":
         return Detections(self.xyxy[idx], self.scores[idx], self.class_ids[idx], self.groups[idx],
-                          self.frame_size, None if self.looks is None else self.looks[idx],
-                          None if self.past is None else (self.past[0], self.past[1][idx]))
+                          self.frame_size, None if self.looks is None else self.looks[idx])
 
     @classmethod
     def empty(cls, frame_size=None) -> "Detections":

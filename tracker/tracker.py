@@ -1,7 +1,6 @@
 """Day/night multi-object tracker. One instance per camera (or per lens)."""
 from __future__ import annotations
 
-from collections import deque
 from typing import Callable
 
 import numpy as np
@@ -29,7 +28,6 @@ class Tracker:
         self._stamp: float | None = None   # last timestamp received
         self._dt = 0.1                     # last good frame interval
         self._gone: list[Track] = []       # people who vanished without leaving
-        self._stood: deque[tuple[float, np.ndarray]] = deque()   # where people were tracked lately
         self.t = 0.0                       # internal clock, never runs backwards
 
     # ------------------------------------------------------------------ public
@@ -92,11 +90,6 @@ class Tracker:
         boxes = cxcywh_to_xyxy(self.kf.pos)
         for trk, box in zip(self.tracks, boxes):
             trk.box = box
-        if det.past is not None:
-            here = [t.box for t in self.tracks if t.confirmed and t.group == Group.PERSON]
-            self._stood.append((timestamp, np.array(here).reshape(-1, 4)))
-            while not 0 <= timestamp - self._stood[0][0] <= c.backdrop_memory_s:
-                self._stood.popleft()
         return [t for t in self.tracks if t.confirmed]
 
     # -------------------------------------------------------------------- time
@@ -323,7 +316,6 @@ class Tracker:
         kalman.update(state, zi, ri)
         self.kf.put(row, state)
         self._learn_look(trk, d)
-        trk.backdrop = not trk.confirmed and self._is_backdrop(det, d)
         self._record(trk, state, zi[0], float(det.scores[d]), int(det.class_ids[d]), strong)
 
     def _learn_look(self, trk: Track, d: int) -> None:
@@ -373,8 +365,7 @@ class Tracker:
                 trk.hits.append(t)
             while trk.hits and t - trk.hits[0] > c.confirm_window_s + 1e-6:
                 trk.hits.popleft()
-            if not trk.backdrop and len(trk.hits) >= (
-                    c.shadow_hits if self._is_shadow(trk, box) else c.confirm_hits):
+            if len(trk.hits) >= (c.shadow_hits if self._is_shadow(trk, box) else c.confirm_hits):
                 self._name(trk)
 
     def _neighbours(self, i: int) -> dict[int, np.ndarray]:
@@ -422,26 +413,6 @@ class Tracker:
         trk.id, best.id = best.id, 0            # the old track, if still waiting, ends here
         best.lost_for = np.inf
         self._gone = [t for t in self._gone if t is not best]
-
-    def _is_backdrop(self, det: Detections, d: int) -> bool:
-        """The spot already looked exactly like this while nobody was tracked there: part of
-        the background, such as leaves against a wall. Someone who arrives changes the
-        picture. If it looked like this with a person there, it may be that person, standing
-        still, and the detection counts."""
-        c = self.cfg
-        if det.past is None or det.groups[d] != Group.PERSON or not self._stood:
-            return False
-        when, alike = det.past[0], det.past[1][d]
-        same = when[(alike >= c.backdrop_alike) & (when <= self._stamp - c.backdrop_age_s)]
-        if len(same) < c.backdrop_times:
-            return False
-        a, stamps = det.xyxy[d], np.array([t for t, _ in self._stood])
-        for t in same:
-            b = self._stood[int(np.abs(stamps - t).argmin())][1]
-            wh = np.clip(np.minimum(a[2:], b[:, 2:]) - np.maximum(a[:2], b[:, :2]), 0, None)
-            if (wh.prod(1) > 0.3 * (a[2:] - a[:2]).prod()).any():
-                return False
-        return True
 
     def _is_shadow(self, trk: Track, box: np.ndarray) -> bool:
         """Mostly on top of someone already tracked: likely the same person twice."""
