@@ -51,7 +51,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 78 tests, about 40 s
+python -m pytest -q                 # 79 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx

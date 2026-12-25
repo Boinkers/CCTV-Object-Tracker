@@ -13,16 +13,18 @@ import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
-from .prepare import DATA, ROOT
+from . import prepare
+from .prepare import ROOT
 
 PAGE = Path(__file__).with_name("index.html")
 
 
 def clips() -> dict[str, dict]:
-    ready = (f for f in sorted(DATA.glob("*.json"))
-             if f.with_suffix(".mp4").exists() and f.with_suffix(".pkl").exists())
-    return {f.stem: json.loads(f.read_text()) for f in ready}
+    ready = (f for f in sorted(prepare.DATA.glob("*.json"))
+             if f.with_suffix(".mp4").exists() and prepare.models(f.stem))
+    return {f.stem: json.loads(f.read_text()) | {"models": prepare.models(f.stem)} for f in ready}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -32,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
         # refuse other host names, so no web page elsewhere can read the footage
         if (self.headers.get("Host") or "").rsplit(":", 1)[0] not in ("localhost", "127.0.0.1"):
             return self._send(403, b"open this as http://localhost", "text/plain")
-        path = self.path.split("?")[0]
+        path = urlsplit(self.path).path
         if path == "/":
             return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/clips":
@@ -41,8 +43,12 @@ class Handler(BaseHTTPRequestHandler):
         if not m or m[2] not in clips():
             return self._send(404, b"not found", "text/plain")
         if m[1] == "video":
-            return self._video(DATA / f"{m[2]}.mp4")
-        run = subprocess.run([sys.executable, "-m", "viewer.tracks", m[2]], cwd=ROOT,
+            return self._video(prepare.DATA / f"{m[2]}.mp4")
+        known = prepare.models(m[2])
+        model = parse_qs(urlsplit(self.path).query).get("model", known)[0]
+        if model not in known:
+            return self._send(404, b"no recording of this clip by that model", "text/plain")
+        run = subprocess.run([sys.executable, "-m", "viewer.tracks", m[2], model], cwd=ROOT,
                              capture_output=True)
         if run.returncode:                 # show the tracker's own error on the page
             return self._send(500, run.stderr[-3000:], "text/plain; charset=utf-8")

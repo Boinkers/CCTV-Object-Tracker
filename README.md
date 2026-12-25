@@ -207,6 +207,10 @@ python -m viewer.prepare CLIP [CLIP ...]     # once per clip: runs the detector,
 python -m viewer                             # then open http://localhost:8765
 ```
 
+The Model list shows every detector that has a recording of the clips; changing it keeps you at the
+same moment. Add one with `prepare CLIP --model FILE --name "Its name"`, or put recordings made
+elsewhere in `viewer/data/NAME/CLIP.pkl`.
+
 It runs the current tracker each time a clip opens, so "Rerun tracker" shows the effect of a
 code change at once. After changing `adapters/`, use `prepare --redo`. Mistakes are only known
 for clips with a file in `bench/labels/`. It listens on this computer only, and git ignores

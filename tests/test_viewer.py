@@ -8,6 +8,7 @@ import pytest
 
 pytest.importorskip("cv2")
 import viewer.__main__ as site
+from viewer import prepare
 from viewer.prepare import short_name
 
 
@@ -15,7 +16,9 @@ from viewer.prepare import short_name
 def get(tmp_path, monkeypatch):
     for ext, data in (("mp4", bytes(range(200))), ("pkl", b""), ("json", json.dumps({"name": "a"}).encode())):
         (tmp_path / f"a.{ext}").write_bytes(data)
-    monkeypatch.setattr(site, "DATA", tmp_path)
+    (tmp_path / "Big model").mkdir()
+    (tmp_path / "Big model" / "a.pkl").write_bytes(b"")
+    monkeypatch.setattr(prepare, "DATA", tmp_path)
     server = ThreadingHTTPServer(("127.0.0.1", 0), site.Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -29,12 +32,21 @@ def get(tmp_path, monkeypatch):
 
 
 def test_serves_only_known_clips_to_this_computer(get):
-    assert get("/api/clips") == (200, b'[{"name": "a"}]')
+    assert json.loads(get("/api/clips")[1]) == [{"name": "a", "models": ["YOLOv9-s", "Big model"]}]
     assert get("/api/clips", Host="evil.example")[0] == 403
     assert get("/video/b")[0] == get("/video/../a.json")[0] == 404
     assert get("/video/a", Range="bytes=10-19") == (206, bytes(range(10, 20)))
     assert get("/video/a", Range="bytes=-5") == (206, bytes(range(195, 200)))
     assert get("/video/a", Range="bytes=500-")[0] == 416
+
+
+def test_runs_the_chosen_model_and_refuses_unknown_ones(get, monkeypatch):
+    ran = []
+    monkeypatch.setattr(site.subprocess, "run", lambda cmd, **k: ran.append(cmd[-2:]) or
+                        site.subprocess.CompletedProcess(cmd, 0, b"{}", b""))
+    assert get("/api/tracks/a")[0] == get("/api/tracks/a?model=Big%20model")[0] == 200
+    assert ran == [["a", "YOLOv9-s"], ["a", "Big model"]]
+    assert get("/api/tracks/a?model=../a")[0] == get("/api/tracks/a?model=None")[0] == 404
 
 
 def test_short_names_match_the_label_files():

@@ -3,7 +3,10 @@ smaller copy of the video that browsers can play.
 
     python -m viewer.prepare CLIP [CLIP ...] --model ~/libre-v9s-320.onnx
     python -m viewer.prepare CLIP --camera cameras/front_road.json --redo
+    python -m viewer.prepare CLIP --model other.onnx --name "Other model"
 
+Recordings of the default detector lie in viewer/data/, those of any other in a folder with
+its name, viewer/data/NAME/CLIP.pkl. The site lets you choose between them.
 Everything lands in viewer/data/, which git ignores: it holds camera footage. Frame N of
 the copy is frame N of the original, so the site can show exactly what the tracker used.
 """
@@ -24,6 +27,18 @@ import cv2
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "viewer" / "data"
 MAX_WIDTH = 2560
+MODEL = "~/libre-v9s-320.onnx"
+DEFAULT = "YOLOv9-s"        # what the site calls MODEL
+
+
+def recording(clip: str, model: str) -> Path:
+    return (DATA if model == DEFAULT else DATA / model) / f"{clip}.pkl"
+
+
+def models(clip: str) -> list[str]:
+    """Detectors with a recording of this clip, the default one first."""
+    others = sorted(f.parent.name for f in DATA.glob(f"*/{clip}.pkl"))
+    return [DEFAULT] * recording(clip, DEFAULT).exists() + others
 
 
 def short_name(clip: Path) -> str:
@@ -83,14 +98,18 @@ def copy_video(clip: Path, out: Path) -> dict:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("clips", nargs="+", type=Path)
-    p.add_argument("--model", default="~/libre-v9s-320.onnx")
+    p.add_argument("--model", default=MODEL)
+    p.add_argument("--name", help="what the site calls the model; default: its file name")
     p.add_argument("--camera", help="zones and masks; found by itself for the benchmark clips")
     p.add_argument("--redo", action="store_true", help="record and convert again")
     a = p.parse_args()
-    DATA.mkdir(exist_ok=True)
+    model = a.name or (DEFAULT if a.model == MODEL else Path(a.model).stem)
+    if not re.fullmatch(r"\w[\w .-]*", model):
+        p.error("--name: use letters, digits, spaces, dots and dashes")
     for clip in a.clips:
         name = short_name(clip)
-        rec, video, about = (DATA / f"{name}.{e}" for e in ("pkl", "mp4", "json"))
+        rec, video, about = recording(name, model), DATA / f"{name}.mp4", DATA / f"{name}.json"
+        rec.parent.mkdir(parents=True, exist_ok=True)
         camera = a.camera or known_camera(clip)
         if a.redo or not rec.exists():
             print(f"{name}: running the detector ...", flush=True)

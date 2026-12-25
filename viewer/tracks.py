@@ -1,7 +1,7 @@
 """Runs the current tracker over one recording and prints everything the site draws, as JSON.
 
 The site starts this as a new process each time a clip is opened, so it always shows what
-the code does now.    python -m viewer.tracks NAME
+the code does now.    python -m viewer.tracks NAME [MODEL]
 """
 from __future__ import annotations
 
@@ -15,12 +15,12 @@ from analytics.camera import Camera
 from bench.ids import LABELS, score
 from tracker import Tracker
 
-from .prepare import DATA, ROOT
+from .prepare import DATA, DEFAULT, ROOT, recording
 
 
-def build(name: str) -> dict:
+def build(name: str, model: str = DEFAULT) -> dict:
     about = json.loads((DATA / f"{name}.json").read_text())
-    rec = pickle.loads((DATA / f"{name}.pkl").read_bytes())
+    rec = pickle.loads(recording(name, model).read_bytes())
     size = np.array([*rec["size"]] * 2, float)
     trk, frames, shown = Tracker(), [], {}
     box = lambda b: [round(float(v), 4) for v in b / size]
@@ -33,7 +33,7 @@ def build(name: str) -> dict:
                        for k in tracks],
             "dets": [[int(g), *box(b), round(float(s), 2)]
                      for b, s, g in zip(det.xyxy, det.scores, det.groups)]})
-    out = {**about, "seen": frames, "labels": None, "score": None, "events": [], "zones": {}}
+    out = {**about, "model": model, "seen": frames, "labels": None, "score": None, "events": [], "zones": {}}
     if about["camera"]:
         out["zones"] = {z.name: z.polygon.tolist() for z in Camera.load(str(ROOT / about["camera"])).zones}
     if (f := LABELS / f"{name}.json").exists():
@@ -49,4 +49,4 @@ def build(name: str) -> dict:
 
 
 if __name__ == "__main__":
-    json.dump(build(sys.argv[1]), sys.stdout, separators=(",", ":"))
+    json.dump(build(*sys.argv[1:3]), sys.stdout, separators=(",", ":"))
