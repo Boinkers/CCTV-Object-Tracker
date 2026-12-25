@@ -241,6 +241,8 @@ for each view.
 - On 28 VIRAT videos, 100 of 195 people are never found instead of 111, all in one scene with small,
   distant people. Own clips barely change. Models of 640x640 get no close-up, so nothing changes there.
 - `bench/run.py` can read zone names with spaces.
+- v14.5.1: both camera files have a movement mask over the date and time printed on the picture. The
+  changing clock counted as movement and drew the close-up to it. A new camera needs its own.
 
 ## Replay site
 
