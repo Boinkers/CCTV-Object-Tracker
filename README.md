@@ -50,25 +50,27 @@ All thresholds are starting points tuned on simulated scenes, not real footage.
   <img alt="IDF1 scores of this tracker and the best other tracker for each detector. The table below has every value." src="docs/results-light.svg">
 </picture>
 
-IDF1 of version 14: how well people keep their own ID, 100 is perfect. Each cell is this tracker /
-the best other tracker, both on the same detections.
+IDF1 on 25 December 2026, after v14.5.1: how well people keep their own ID, 100 is perfect. Each cell
+is this tracker / the best other tracker, both on the same detections.
 
 | Detector | Frames | MOT17 fixed | MOT17 moving | MOT20 crowds | Own clips | Own clips with correct alerts |
 |---|---|---|---|---|---|---|
-| YOLOv9-s | 5 per second | 47.5 / 48.7 | 44.3 / 51.1 | 17.4 / 21.5 | 88.1 | 9 of 10 |
-| YOLOv9-c | 5 per second | 54.7 / 57.1 | 47.1 / 57.7 | 21.0 / 27.1 | - | - |
-| YOLOX-M | 5 per second | 57.7 / 57.5 | 47.3 / 56.6 | 48.9 / 50.3 | 81.7 | 5 of 10 |
-| **YOLOX-L** | 5 per second | 59.3 / 59.3 | 47.7 / 58.9 | 42.6 / 45.2 | 82.4 | 5 of 10 |
-| RT-DETR-R101 | 5 per second | 53.9 / 55.5 | 45.6 / 56.5 | 21.1 / 37.9 | 80.9 | 5 of 10 |
-| YOLOv9-c | every | 55.7 / 56.2 | 54.1 / 58.9 | 26.7 / 31.2 | - | - |
-| **YOLOX-L** | every | 60.6 / 56.0 | 54.3 / 57.4 | 46.4 / 46.1 | - | - |
+| YOLOv9-s | 5 per second | 45.9 / 48.7 | 44.3 / 51.3 | 17.4 / 21.4 | 86.3 | 10 of 10 |
+| YOLOv9-c | 5 per second | 54.7 / 57.1 | 47.3 / 57.7 | 21.0 / 27.1 | 86.3 | 8 of 10 |
+| YOLOX-M | 5 per second | 57.7 / 57.5 | 46.4 / 56.6 | 48.8 / 50.3 | 81.3 | 8 of 10 |
+| **YOLOX-L** | 5 per second | 59.9 / 59.3 | 47.7 / 58.9 | 42.8 / 45.2 | 83.9 | 8 of 10 |
+| RT-DETR-R101 | 5 per second | 53.6 / 55.5 | 45.1 / 56.5 | 21.2 / 37.9 | 73.3 | 4 of 10 |
+| YOLOv9-c | every | 56.4 / 56.2 | 54.9 / 58.9 | 27.0 / 31.2 | - | - |
+| **YOLOX-L** | every | 61.3 / 56.0 | 54.5 / 57.4 | 46.8 / 46.1 | - | - |
 
 - "Best other" is the highest of eight setups of ByteTrack, OC-SORT and BoT-SORT with their default
   settings. On moving cameras that is always BoT-SORT with its camera-movement correction, which
   this tracker does not have.
-- Own-clip scores favour YOLOv9-s: the hand-made labels leave out some people that only the other
-  detectors find, and those count as mistakes.
-- YOLOX-L is the detector chosen for tuning. The tracker has not been tuned for it yet.
+- Own-clip scores are the average of 24 slightly varied replays; the alerts are of one plain replay.
+- Compared with version 14, own clips were scored with corrected labels, and the 640x640 models now
+  get a close-up there. That made RT-DETR-R101 clearly worse. YOLOv9-s aims its close-up better, which
+  finds more distant people on VIRAT, but its score on MOT17 fixed cameras went from 47.5 to 45.9.
+- YOLOX-L is the detector chosen for tuning.
 
 ## Changes in v2
 
