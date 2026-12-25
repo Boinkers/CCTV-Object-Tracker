@@ -50,7 +50,7 @@ All thresholds are starting points tuned on simulated scenes, not real footage.
   <img alt="IDF1 scores of this tracker and the best other tracker for each detector. The table below has every value." src="docs/results-light.svg">
 </picture>
 
-IDF1 on 25 December 2026, after v14.5.1: how well people keep their own ID, 100 is perfect. Each cell
+IDF1 of v14.6: how well people keep their own ID, 100 is perfect. Each cell
 is this tracker / the best other tracker, both on the same detections.
 
 | Detector | Frames | MOT17 fixed | MOT17 moving | MOT20 crowds |
@@ -243,6 +243,16 @@ for each view.
 - `bench/run.py` can read zone names with spaces.
 - v14.5.1: both camera files have a movement mask over the date and time printed on the picture. The
   changing clock counted as movement and drew the close-up to it. A new camera needs its own.
+
+## Changes in v14.6
+
+- Models of 640x640 get a close-up too, on pictures with a short side of about 1410 pixels or more
+  (`MIN_DETAIL` 1.1). YOLOX-L then finds more small, distant people. RT-DETR-R101 gets clearly worse
+  with it, so better not use that one on such pictures.
+- Label files can list `unnamed` people: real, but too small to tell who is who. A track there is no
+  mistake, and neither is missing them.
+- Replay site: the original pictures at full size, exactly what the model was given; the resolution of
+  each clip; "Rerun model"; and `prepare` takes folders and carries on when one video fails.
 
 ## Replay site
 
