@@ -69,6 +69,8 @@ def test_only_the_site_itself_can_start_a_known_model_on_a_known_clip(get, tmp_p
     assert get("/api/run/a?model=Big%20model", "POST", Origin="self")[0] == 409     # done already
     assert not started
     assert get(run, "POST", Origin="self")[0] == 202 and started == [("a", "New", None)]
+    assert get("/api/run/a?model=Big%20model&again=1", "POST", Origin="self")[0] == 202
+    assert started[1:] == [("a", "Big model", None)]
 
 
 def test_model_details_come_from_the_file_and_a_broken_file_is_reported(get, tmp_path, monkeypatch):
@@ -131,6 +133,36 @@ def test_a_job_reports_progress_failure_and_stop(tmp_path, monkeypatch):
     assert "still running" in job.start("b", "M", None)
     job.stop()
     assert job.state["state"] == "stopped" and job.process.poll() is not None
+
+
+def test_a_model_run_again_replaces_its_result_only_when_complete(tmp_path, monkeypatch):
+    from viewer import jobs
+    for ext, data in (("pkl", b"old"), ("mp4", b"video"), ("json", b'{"name": "a"}')):
+        (tmp_path / f"a.{ext}").write_bytes(data)
+    (tmp_path / "clip").mkdir()
+    clip = tmp_path / "clip" / "a.avi"
+    clip.touch()
+    monkeypatch.setattr(prepare, "DATA", tmp_path)
+    monkeypatch.setattr(jobs, "source_of", lambda clip: clip)
+    monkeypatch.setattr(jobs, "files", lambda: {prepare.DEFAULT: "m", "New": "m"})
+    commands = []
+    monkeypatch.setattr(jobs.subprocess, "Popen", lambda cmd, **k: commands.append(cmd) or type(
+        "P", (), {"stdout": [], "wait": lambda s, *a: 0})())
+    for model in (prepare.DEFAULT, "New"):
+        assert jobs.Job().start("a", model, None) is None
+    assert ["--again" in c for c in commands] == [True, False]
+
+    monkeypatch.setattr("sys.argv", ["prepare", str(clip), "--again"])
+
+    def fails(*a):
+        raise SystemExit("recording failed")
+    monkeypatch.setattr(prepare, "record", fails)
+    with pytest.raises(SystemExit):
+        prepare.main()
+    assert (tmp_path / "a.pkl").read_bytes() == b"old"
+    monkeypatch.setattr(prepare, "record", lambda clip, out, *a: out.write_bytes(b"new"))
+    assert prepare.main() == 0
+    assert (tmp_path / "a.pkl").read_bytes() == b"new" and (tmp_path / "a.mp4").read_bytes() == b"video"
 
 
 def test_short_names_match_the_label_files():

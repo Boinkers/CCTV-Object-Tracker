@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 
-from .prepare import ROOT, files, source_of
+from .prepare import ROOT, files, recording, source_of
 
 
 class Job:
@@ -27,6 +27,8 @@ class Job:
             return f"The model file of {model} was not found."
         cmd = [sys.executable, "-u", "-m", "viewer.prepare", str(source), "--model", str(file),
                "--name", model, *(["--camera", camera] if camera else [])]
+        if recording(clip, model).exists():
+            cmd.append("--again")          # the old result stays until the new one is complete
         with self.lock:
             if self.state["state"] == "running":
                 return f"{self.state['model']} is still running on {self.state['clip']}."

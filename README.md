@@ -254,7 +254,8 @@ python -m viewer                             # then open http://localhost:8765
 The Model list shows every `.onnx` file in `models/`, by its file name; add a file, refresh the page
 and it is there. Changing the model keeps you at the same moment. If a model has not been run on a
 clip, the site offers to run it on this computer, one run at a time. `prepare CLIP --model NAME`
-does the same from the command line, and recordings made elsewhere go in `viewer/data/NAME/CLIP.pkl`.
+does the same from the command line. "Rerun model" runs it again on the open clip; the old result
+stays until the new one is complete (`prepare CLIP --again`). Recordings made elsewhere go in `viewer/data/NAME/CLIP.pkl`.
 
 It runs the current tracker each time a clip opens, so "Rerun tracker" shows the effect of a
 code change at once. After changing `adapters/`, use `prepare --redo`. Mistakes are only known

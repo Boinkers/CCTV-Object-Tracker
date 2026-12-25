@@ -82,10 +82,11 @@ class Handler(BaseHTTPRequestHandler):
             JOB.stop()
             return self._send(200, json.dumps(JOB.state).encode())
         m, known = re.fullmatch(r"/api/run/([\w-]+)", url.path), clips()
-        model = parse_qs(url.query).get("model", [""])[0]
+        query = parse_qs(url.query)
+        model = query.get("model", [""])[0]
         if not m or m[1] not in known or model not in prepare.files():
             return self._send(404, b"not found", "text/plain")
-        if model in known[m[1]]["models"]:
+        if model in known[m[1]]["models"] and "again" not in query:
             return self._send(409, b"already done", "text/plain")
         if why := JOB.start(m[1], model, known[m[1]]["camera"]):
             return self._send(409, why.encode(), "text/plain; charset=utf-8")

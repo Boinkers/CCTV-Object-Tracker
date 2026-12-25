@@ -4,6 +4,7 @@ smaller copy of the video that browsers can play.
     python -m viewer.prepare CLIP [CLIP ...] --model ~/libre-v9s-320.onnx
     python -m viewer.prepare CLIP --camera cameras/front_road.json --redo
     python -m viewer.prepare CLIP --model other.onnx --name "Other model"
+    python -m viewer.prepare CLIP --model other.onnx --again
 
 Recordings of the default detector lie in viewer/data/, those of any other in a folder with
 its name, viewer/data/NAME/CLIP.pkl. The site lets you choose between them, and can run any
@@ -127,6 +128,7 @@ def main() -> int:
     p.add_argument("--name", help="what the site calls the model; default: its file name")
     p.add_argument("--camera", help="zones and masks; found by itself for the benchmark clips")
     p.add_argument("--redo", action="store_true", help="record and convert again")
+    p.add_argument("--again", action="store_true", help="record again, keep the converted video")
     a = p.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))    # removes temporary files
     model = a.name or (DEFAULT if a.model == MODEL else a.model if a.model in files() else Path(a.model).stem)
@@ -142,7 +144,7 @@ def main() -> int:
         rec, video, about = recording(name, model), DATA / f"{name}.mp4", DATA / f"{name}.json"
         rec.parent.mkdir(parents=True, exist_ok=True)
         camera = a.camera or known_camera(clip)
-        if a.redo or not rec.exists():
+        if a.redo or a.again or not rec.exists():
             print(f"{name}: running the detector ...", flush=True)
             record(clip, rec, str(file), camera)
         if a.redo or not video.exists() or not about.exists():

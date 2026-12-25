@@ -123,6 +123,7 @@ kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: 1
     <label class="tick"><input type="checkbox" id="oZones">Zones</label>
     <button id="fit" title="F">Fit</button>
     <button id="reload" title="Run the tracker again after changing the code">Rerun tracker</button>
+    <button id="again" title="Run the video through the model again, on this computer">Rerun model</button>
   </div>
   <div id="lanes"><canvas id="time" aria-label="Timeline: one row per ID"></canvas></div>
 </footer>
@@ -247,7 +248,8 @@ function showAsk(problem) {
   const busy = job.state === "running", mine = busy && job.clip === opened && job.model === model;
   const text = !job.done ? "Loading the model" : `${Math.floor(job.done * 100)}%  ${howLong(job.left)}`
     + (job.on === "CPU" ? ". On the processor, which is slow: the graphics card was not available" : "");
-  const key = mine ? `${opened} ${model}` : "";
+  const again = has.get(opened).includes(model), key = mine ? `${opened} ${model}` : "";
+  if (mine && again) return asking(false);     // the old result can be watched meanwhile
   if (mine && !box.hidden && box.dataset.key === key) {      // leave the buttons alone while it runs
     if (job.done) box.querySelector("progress").value = job.done;
     box.querySelector(".note").textContent = text;
@@ -261,16 +263,18 @@ function showAsk(problem) {
       el("p", text, "note"));
     row.append(button("Stop", stopRun), button("Watch another model meanwhile", back));
   } else {
-    box.append(el("p", problem || `${model} has not been run on ${shownName(opened)} yet. Run it now on this computer?`));
+    box.append(el("p", problem || (again ? `Run ${model} on ${shownName(opened)} again, on this computer? You can keep watching the result you have; it is replaced when the new one is ready.`
+      : `${model} has not been run on ${shownName(opened)} yet. Run it now on this computer?`)));
     if (!canRun.includes(model)) box.append(el("p", `There is no ${model}.onnx in the models folder.`, "note"));
     else if (busy) box.append(el("p", `${job.model} is still running on ${shownName(job.clip)}. One run at a time.`, "note"));
     else { box.append(el("p", "Large models can take many times the length of the video.", "note")); row.append(button("Run it", startRun, "main")); }
-    row.append(button("Go back", back));
+    row.append(button("Go back", again ? () => asking(false) : back));
   }
   box.append(row);
 }
 async function startRun() {
-  const r = await fetch(`/api/run/${opened}?model=${encodeURIComponent($("model").value)}`, { method: "POST" });
+  const model = $("model").value, again = has.get(opened).includes(model) ? "&again=1" : "";
+  const r = await fetch(`/api/run/${opened}?model=${encodeURIComponent(model)}${again}`, { method: "POST" });
   if (!r.ok) return showAsk(await r.text());
   watch();
 }
@@ -284,14 +288,19 @@ async function watch() {
   const box = $("job"), on = `${job.model} on ${shownName(job.clip || "")}`;
   if (job.state === "running") {
     const bar = el("progress"); if (job.done) bar.value = job.done;
-    box.hidden = false; box.replaceChildren(el("div", `Running ${on}`), bar);
+    const text = job.done ? `${Math.floor(job.done * 100)}%  ${howLong(job.left)}` : "Loading the model";
+    if (box.dataset.on !== on) { box.dataset.on = on; box.replaceChildren(el("div", `Running ${on}`), bar, el("div"), button("Stop", stopRun)); }
+    if (job.done) box.children[1].value = job.done;           // leaves the button alone while it runs
+    box.children[2].textContent = text; box.hidden = false;
     if (waiting) showAsk();
     watching = setTimeout(watch, 1000);
   } else if (before.state === "running") {
     if (job.state === "ready" && !has.get(job.clip).includes(job.model)) has.get(job.clip).push(job.model);
-    box.replaceChildren(el("div", { ready: `Done: ${on}`, stopped: `Stopped: ${on}`, failed: `Failed: ${on}` }[job.state] || ""));
+    const why = job.state === "failed" ? job.error.trim().split("\n").pop() : "";
+    delete box.dataset.on;
+    box.replaceChildren(el("div", { ready: `Done: ${on}`, stopped: `Stopped: ${on}`, failed: `Failed: ${on}` }[job.state] || ""), el("div", why));
     if (job.state === "ready") for (const o of $("model").options) if (o.value === job.model && opened === job.clip) o.textContent = o.value;
-    if (waiting && here && job.state === "ready") open(opened);
+    if (here && job.state === "ready") open(opened);
     else if (waiting) showAsk(here && job.state === "failed" ? `${on} failed.\n${job.error.trim().split("\n").pop()}` : undefined);
   } else box.hidden = true;
 }
@@ -569,6 +578,7 @@ $("back5").onclick = () => clip && toTime(clip.seen[at()].t - 5); $("fwd5").oncl
 $("pmis").onclick = () => jump(-1); $("nmis").onclick = () => jump(1);
 $("fit").onclick = () => { fit(); draw(); };
 $("reload").onclick = () => opened && open(opened);
+$("again").onclick = () => opened && showAsk();
 $("model").onchange = () => {
   localStorage.model = $("model").value;
   if (opened) open(opened);      // the same clip stays at the same moment
