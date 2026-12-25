@@ -93,7 +93,8 @@ class Tracker:
         boxes = cxcywh_to_xyxy(self.kf.pos)
         for trk, box in zip(self.tracks, boxes):
             trk.box = box
-        return [t for t in self.tracks if t.confirmed and t.travelled]
+        return [t for t in self.tracks
+                if t.confirmed and (t.travelled or self.cfg.groups[t.group].report_still)]
 
     # -------------------------------------------------------------------- time
     def _tick(self, stamp: float) -> None:
@@ -364,8 +365,8 @@ class Tracker:
         if not trk.travelled:              # one sudden jump is an ID hopping to a neighbour
             if len(trk.history) > 1:
                 trk.jump = max(trk.jump, self._travel(trk.history[-2][1], box))
-            need = c.groups[trk.group].min_travel
-            trk.travelled = need is None or self._travel(trk.first_box, box) - trk.jump >= need
+            trk.travelled = (self._travel(trk.first_box, box) - trk.jump
+                             >= c.groups[trk.group].min_travel)
         if c.groups[trk.group].parked_lost_s is not None:
             if (trk.still_since is None or np.linalg.norm(box[:2] - trk.still_since[1][:2])
                     > c.parked_max_move * box[3]):

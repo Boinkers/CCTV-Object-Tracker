@@ -5,7 +5,7 @@ Python multi-object tracker (people and vehicles) for 24/7 CCTV, day and night.
 use all of it, detection code included, in place of its current tracker. Live streams, MQTT
 and alert features belong to that project.
 Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
-`README.md` has the file map and the change history (v2 to v14.2).
+`README.md` has the file map and the change history (v2 to v14.3).
 
 ## Rules from the owner
 
@@ -17,6 +17,8 @@ Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
   with zones. Never optimise for one camera to get a score right: admit it when a result is not
   100 %. The integrity of the code matters more than the score.
 - **Stationary vehicles must not be tracked** (v14.1: followed inside the tracker, not reported).
+- **Someone in a zone when the session starts who does not move is not counted; if they move, they
+  are** (v14.3).
 - Error costs, worst first: missed person, false alert, repeat alert from an ID change.
   Target: zero false alerts, and an alert within 5 s of someone entering a zone.
 - For now, test only on the laptop (Dell Precision 5550, i9, 64 GB, Quadro T2000 4 GB,
@@ -52,7 +54,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 84 tests, about 40 s
+python -m pytest -q                 # 86 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx
@@ -170,7 +172,9 @@ Remaining errors, worst first:
 ## Alerts and open problems (v9, 5 FPS)
 
 Counts in `bench/clips.json` were made by eye from the video; the owner has not confirmed
-them yet. 10 of 10 clips are exactly right (v8: 9), nobody was missed. All settings were tuned on
+them yet. Since v14.3 people who stand still from the first moment are left out. In
+`*20261121234906.mp4` two more people stand right on the zone's edge, far away; they are not counted.
+In v9, with the older counts, 10 of 10 clips were exactly right (v8: 9). All settings were tuned on
 the Front Road clips, so new cameras are the real test.
 
 - Zone edges: someone within 5% of their height of an edge alerts only after 2 s. This

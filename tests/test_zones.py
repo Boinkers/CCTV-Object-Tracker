@@ -25,21 +25,21 @@ def test_walking_past_outside_is_ignored():
 
 
 def test_loiter_fires_once_at_30_s():
-    ev = watch([Obj(line(600, 500, 0))], seconds=60)[1]
+    ev = watch([Obj(line(600, 500, 0), start=2)], seconds=60)[1]
     loiter = [e for e in ev if e.kind == "loiter"]
     assert len(loiter) == 1 and 29.9 <= loiter[0].dwell_s <= 30.5
 
 
 def test_new_id_in_same_place_is_not_a_new_visitor():
     # hidden 6 s, longer than the tracker remembers: new ID, same visit
-    z, ev = watch([Obj(line(600, 500, 0), hidden=((10, 16),))], seconds=45)
+    z, ev = watch([Obj(line(600, 500, 0), start=2, hidden=((10, 16),))], seconds=45)
     assert z.counts["drive"][Group.PERSON] == 1
     assert [e.kind for e in ev] == ["enter", "loiter"] and ev[1].track_id != ev[0].track_id
 
 
 def test_night_only_rule_wraps_midnight():
     night = Zone("drive", SQUARE, rules=(ZoneRule(22, 5),))
-    person = [Obj(line(600, 500, 0))]
+    person = [Obj(line(600, 500, 0), start=2)]
     assert watch(person, night)[1] == []
     assert watch(person, night, when=datetime(2026, 1, 1, 2))[1][0].kind == "enter"
 
@@ -143,3 +143,24 @@ def test_camera_file_masks_by_foot_point(tmp_path):
     assert cam.drop_masked(det).xyxy[:, 3].tolist() == [50, 90]      # the vehicle and the tall person
     assert cam.zones_for(200, 50)[0].polygon.max(0).tolist() == [200, 50]
     assert cam.movement_masks == []                                  # optional in the file
+
+
+def test_standing_there_since_the_start_raises_nothing():
+    z, ev = watch([Obj(line(600, 500, 0))], seconds=60)
+    assert ev == [] and z.counts["drive"][Group.PERSON] == 0
+    assert watch([Obj(line(600, 500, 0), hidden=((10, 16),))], seconds=45)[1] == []   # new ID
+    ev = watch([Obj(line(600, 500, 0)), Obj(line(200, 560, 85))], seconds=12)[1]      # others count
+    assert [e.kind for e in ev] == ["enter", "exit"]
+
+
+def test_there_since_the_start_counts_once_they_move():
+    ev = watch([Obj(line(450, 500, 85))], seconds=8)[1]                  # walking all along
+    assert [e.kind for e in ev] == ["enter", "exit"] and ev[0].time < 1.5
+    later = lambda t: (500 + 85 * min(max(t - 40, 0), 2), 500, 40, 100)
+    z, ev = watch([Obj(later)], seconds=80)
+    assert [e.kind for e in ev] == ["enter", "loiter"] and 40.4 < ev[0].time < 41.5
+    assert ev[1].time - ev[0].time > 28 and z.counts["drive"][Group.PERSON] == 1
+    ev = watch([Obj(lambda t: (430 - 85 * max(t - 10, 0), 500, 40, 100))], seconds=14)[1]
+    assert [e.kind for e in ev] == ["enter", "exit"]                     # out within half a height
+    ev = watch([Obj(later, hidden=((10, 16),))], seconds=60)[1]          # moves under a new ID
+    assert [e.kind for e in ev] == ["enter"]

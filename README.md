@@ -214,6 +214,18 @@ for each view.
 - `OnnxYolo` also runs YOLOX and RT-DETR, which it recognises from LibreYOLO's own export details.
 - Known problem: two people passing behind a pole can still cause an extra ID.
 
+## Changes in v14.3
+
+- Someone standing in a zone when tracking starts, first seen within a second (`start_s`), raises no
+  alert and is not counted for as long as they stand still, even if their ID changes. Once they have
+  moved half their height (`min_travel`) they count like anyone, also if that takes them out of the
+  zone. Loitering counts from that moment. They are tracked and shown all along.
+- On 28 VIRAT videos with the middle of the picture as zone, 180 people alert instead of 183. Two of
+  those three never moved. The third stood on the zone's edge, was lost, and was found again outside.
+- Someone already walking in the zone when tracking starts counts after about their first step or two.
+- `Track.travelled` says whether a track has really moved; `report_still` in `tracker/config.py`
+  decides whether a kind of object is reported before that (people yes, vehicles no).
+
 ## Replay site
 
 ```

@@ -7,6 +7,9 @@ each vanished person accounts for one newcomer at most. Everyone else alerts.
 
 A box is never exact, so someone walking along the outside of a zone can seem to dip
 into it. Only someone clearly inside alerts at once; at the very edge they must stay.
+
+Whoever is in view when tracking starts and has not moved since did not enter anything: no
+alert and no count, however long they stay. Once they really move, they count like anyone.
 """
 from __future__ import annotations
 
@@ -86,21 +89,25 @@ class _Visit:
     group: Group
     track: object = None
     hits: int = 0
+    inside: bool = False                    # clearly in the zone, not just brushing its edge
     entered: bool = False
     loitered: bool = False
     companions: frozenset = frozenset()     # who stood next to them when last seen
     exit_sent: bool = False
+    still: bool = False                     # there from the start and not moved yet
 
 
 class ZoneMonitor:
     def __init__(self, zones: list[Zone], enter_hits: int = 2, exit_s: float = 1.0,
                  handover_s: float = 10.0, handover_dist: float = 1.0,
                  hidden_s: float = 60.0, rearm_s: float = 30.0,
-                 edge: float = 0.05, edge_s: float = 2.0):
+                 edge: float = 0.05, edge_s: float = 2.0, start_s: float = 1.0):
         """hidden_s: a person who vanished beside others may reappear beside them this
         long. rearm_s: the same ID stepping out and back in sooner is one visit.
         edge: closer to the zone's edge than this share of their height, someone must
-        stay edge_s before they alert."""
+        stay edge_s before they alert. start_s: first seen this soon after the tracker
+        started means they were there already."""
+        self.start_s = start_s
         self.edge, self.edge_s = edge, edge_s
         self.zones = zones
         self.enter_hits, self.exit_s = enter_hits, exit_s
@@ -121,13 +128,14 @@ class ZoneMonitor:
             visit = self._visits.pop(key)
             if visit.entered and visit.track.exited:
                 events.append(self._event("exit", *key, visit, visit.last_inside))
-            elif visit.entered:               # hidden: may come back under a new ID
+            elif visit.entered or visit.still:    # hidden: may come back under a new ID
                 self._vanished.append((*key, visit))
         for item in list(self._vanished):
             gone = t - item[2].last_inside
             if gone > self.handover_s and not item[2].exit_sent:
                 item[2].exit_sent = True
-                events.append(self._event("exit", *item, item[2].last_inside))
+                if item[2].entered:
+                    events.append(self._event("exit", *item, item[2].last_inside))
             if gone > max(self.handover_s, self.hidden_s):
                 self._vanished.remove(item)
         self._left = {k: v for k, v in self._left.items() if t - v.last_inside <= self.rearm_s}
@@ -147,18 +155,25 @@ class ZoneMonitor:
                     visit.last_inside, visit.place, visit.track = t, trk.foot, trk
                     visit.height = trk.box[3] - trk.box[1]
                     visit.hits += 1
-                    if (not visit.entered and visit.hits >= self.enter_hits
-                            and (t - visit.since >= self.edge_s
-                                 or zone.depth(*trk.foot) >= self.edge * visit.height)):
-                        visit.entered = True
-                        self.counts[zone.name][trk.group] += 1
-                        events.append(self._event("enter", *key, visit, t))
+                    if visit.hits >= self.enter_hits and (
+                            t - visit.since >= self.edge_s
+                            or zone.depth(*trk.foot) >= self.edge * visit.height):
+                        visit.inside = True
+                if visit is not None and trk.observed and visit.still and trk.travelled:
+                    visit.still, visit.since = False, t       # perhaps a step outside by now
+                if visit is not None and visit.inside and not visit.entered and not visit.still:
+                    visit.entered = True
+                    self.counts[zone.name][trk.group] += 1
+                    events.append(self._event("enter", *key, visit, t))
+                if visit is None or not trk.observed:
+                    continue
+                if visit.last_inside == t:
                     limit = rule.loiter_s.get(trk.group) if rule else None
                     if (visit.entered and not visit.loitered and limit is not None
                             and t - visit.since >= limit):
                         visit.loitered = True
                         events.append(self._event("loiter", *key, visit, t))
-                elif visit is not None and trk.observed and t - visit.last_inside > self.exit_s:
+                elif not visit.still and t - visit.last_inside > self.exit_s:
                     del self._visits[key]
                     if visit.entered:
                         self._left[key] = visit
@@ -175,6 +190,8 @@ class ZoneMonitor:
         """Continue an earlier visit where that is what this is; else start one."""
         h = trk.box[3] - trk.box[1]
         new = _Visit(t, t, trk.foot, h, trk.group)
+        new.still = (trk.first_box is not None and trk.first_seen <= self.start_s
+                     and not trk.travelled)
         if (zone, trk.id) in self._left:                    # stepped out and back in
             return self._left.pop((zone, trk.id))
         for item in self._vanished:                         # hidden, and recognised again

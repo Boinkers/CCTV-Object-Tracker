@@ -31,7 +31,8 @@ class GroupParams:
     v0_std: float        # initial speed uncertainty, heights / s
     lost_s: float = 3.0
     parked_lost_s: float | None = None   # None: this group never "parks"
-    min_travel: float | None = None      # heights to move before it is reported; None: at once
+    min_travel: float = 0.5              # heights to go before it counts as having moved
+    report_still: bool = True            # False: not reported until it has moved
     can_flip: bool = True                # may reverse heading between two frames
     max_size_ratio: float = 2.0          # largest believable height change
     max_speed: float | None = None       # heights / s, limit when found again after a gap
@@ -47,7 +48,7 @@ class TrackerConfig:
     groups: dict[Group, GroupParams] = field(default_factory=lambda: {
         Group.PERSON: GroupParams(accel_psd=0.7, v0_std=1.5, max_size_ratio=1.5, max_speed=2.5),
         Group.VEHICLE: GroupParams(accel_psd=6.0, v0_std=6.0, parked_lost_s=30.0, min_travel=0.3,
-                                   can_flip=False),
+                                   report_still=False, can_flip=False),
     })
 
     # Kalman
