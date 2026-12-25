@@ -11,6 +11,9 @@ A label file lists moments ("times", seconds) and, for each object, its box at t
 moments as fractions of the picture: [x1, y1, x2, y2, visible]. At a listed moment EVERY
 person and vehicle in view has a box. visible 0: mostly hidden, so not finding it is
 no mistake.
+
+"unnamed" lists, per moment, the boxes of real people too small to tell who is who. A track
+there is no mistake, and neither is missing them.
 """
 from __future__ import annotations
 
@@ -67,7 +70,7 @@ def overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 def score(label: dict, tracks_at) -> Score:
     """tracks_at(t) -> [(id, group name, box as fractions)] shown at that moment."""
     out, seen = Score(people=len(label["objects"])), defaultdict(list)
-    on, pairs, everyone, started = defaultdict(set), Counter(), set(), {}
+    on, pairs, everyone, started, unnamed = defaultdict(set), Counter(), set(), {}, set()
     for t in label["times"]:
         truth = [(name, o["group"], o["boxes"][str(t)])
                  for name, o in label["objects"].items() if str(t) in o["boxes"]]
@@ -85,6 +88,12 @@ def score(label: dict, tracks_at) -> Score:
             hit = {r: c for r, c in zip(rows, cols) if m[r, c] >= MIN_IOU}
             crowd = overlap(g, g) - np.eye(len(g))
         ignored = {c for r, c in hit.items() if not truth[r][2][4]}
+        if shown and (far := label.get("unnamed", {}).get(str(t))):
+            m = overlap(np.array([b for _, _, b in shown], float), np.array(far, float))
+            there = {c for c in np.flatnonzero(m.max(1) >= MIN_IOU)
+                     if c not in hit.values() and shown[c][1] == "person"}
+            ignored |= there
+            unnamed |= {shown[c][0] for c in there}
         out.track_boxes += len(shown) - len(ignored)
         for r, (name, _, box) in enumerate(truth):
             if r not in hit:
@@ -114,8 +123,8 @@ def score(label: dict, tracks_at) -> Score:
         for _, i in v:
             owners[i].add(n)
     out.shared = sum(len(v) > 1 for v in owners.values())
-    out.false_ids = len(everyone - set(on))
-    out.events += [(started[i], "false", None, i, None) for i in sorted(everyone - set(on))]
+    out.false_ids = len(everyone - set(on) - unnamed)
+    out.events += [(started[i], "false", None, i, None) for i in sorted(everyone - set(on) - unnamed)]
     out.events.sort(key=lambda e: e[0])
     out.history = dict(seen)
     return out

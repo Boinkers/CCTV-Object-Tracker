@@ -40,3 +40,15 @@ def test_mostly_hidden_or_coinciding_people_are_not_held_against_the_tracker():
     together = label(a=[(0, .1, 1), (1, .40, 1), (2, .1, 1)], b=[(0, .7, 1), (1, .41, 1), (2, .7, 1)])
     s = score(together, shown({0: [(1, .1), (2, .7)], 1: [(2, .40), (1, .41)], 2: [(1, .1), (2, .7)]}))
     assert s.switches == 0
+
+
+def test_a_track_on_someone_too_small_to_name_is_no_mistake():
+    label = {"times": [1.0, 2.0], "objects": {"A": {"group": "person", "boxes": {
+        "1.0": [.1, .1, .2, .4, 1], "2.0": [.1, .1, .2, .4, 1]}}},
+        "unnamed": {"1.0": [[.90, .50, .91, .53]]}}
+    named, far, nobody = (1, "person", [.1, .1, .2, .4]), [.90, .50, .91, .53], [.6, .6, .7, .9]
+    s = score(label, lambda t: [named, (2, "person", far)])
+    assert (s.false_ids, s.missed, s.switches) == (0, 0, 0)
+    assert score(label, lambda t: [named, (2, "person", nobody)]).false_ids == 1
+    assert score(label, lambda t: [named, (2, "vehicle", far)]).false_ids == 1
+    assert score(label, lambda t: [named]).missed == 0               # nor is missing them
