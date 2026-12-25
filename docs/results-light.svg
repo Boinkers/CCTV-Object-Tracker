@@ -7,142 +7,121 @@
 <text x="142.0" y="104.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">MOT17, fixed cameras</text>
 <line x1="142.0" x2="142.0" y1="116" y2="406" stroke="#c2c2c2"/>
 <text x="142.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
-<line x1="178.5" x2="178.5" y1="116" y2="406" stroke="#e7e7e7"/>
-<line x1="215.0" x2="215.0" y1="116" y2="406" stroke="#e7e7e7"/>
-<text x="215.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
-<line x1="251.5" x2="251.5" y1="116" y2="406" stroke="#e7e7e7"/>
-<line x1="288.0" x2="288.0" y1="116" y2="406" stroke="#e7e7e7"/>
-<text x="288.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">100</text>
-<text x="320.0" y="104.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">MOT17, moving cameras</text>
-<line x1="320.0" x2="320.0" y1="116" y2="406" stroke="#c2c2c2"/>
-<text x="320.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
-<line x1="356.5" x2="356.5" y1="116" y2="406" stroke="#e7e7e7"/>
-<line x1="393.0" x2="393.0" y1="116" y2="406" stroke="#e7e7e7"/>
-<text x="393.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
-<line x1="429.5" x2="429.5" y1="116" y2="406" stroke="#e7e7e7"/>
-<line x1="466.0" x2="466.0" y1="116" y2="406" stroke="#e7e7e7"/>
-<text x="466.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">100</text>
-<text x="498.0" y="104.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">MOT20, dense crowds</text>
-<line x1="498.0" x2="498.0" y1="116" y2="406" stroke="#c2c2c2"/>
-<text x="498.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
-<line x1="534.5" x2="534.5" y1="116" y2="406" stroke="#e7e7e7"/>
-<line x1="571.0" x2="571.0" y1="116" y2="406" stroke="#e7e7e7"/>
-<text x="571.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
-<line x1="607.5" x2="607.5" y1="116" y2="406" stroke="#e7e7e7"/>
-<line x1="644.0" x2="644.0" y1="116" y2="406" stroke="#e7e7e7"/>
-<text x="644.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">100</text>
-<text x="676.0" y="104.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">Our own ten clips</text>
-<line x1="676.0" x2="676.0" y1="116" y2="406" stroke="#c2c2c2"/>
-<text x="676.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
-<line x1="712.5" x2="712.5" y1="116" y2="406" stroke="#e7e7e7"/>
-<line x1="749.0" x2="749.0" y1="116" y2="406" stroke="#e7e7e7"/>
-<text x="749.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
-<line x1="785.5" x2="785.5" y1="116" y2="406" stroke="#e7e7e7"/>
+<line x1="192.0" x2="192.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<line x1="242.0" x2="242.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<text x="242.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
+<line x1="292.0" x2="292.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<line x1="342.0" x2="342.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<text x="342.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">100</text>
+<text x="382.0" y="104.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">MOT17, moving cameras</text>
+<line x1="382.0" x2="382.0" y1="116" y2="406" stroke="#c2c2c2"/>
+<text x="382.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
+<line x1="432.0" x2="432.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<line x1="482.0" x2="482.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<text x="482.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
+<line x1="532.0" x2="532.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<line x1="582.0" x2="582.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<text x="582.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">100</text>
+<text x="622.0" y="104.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">MOT20, dense crowds</text>
+<line x1="622.0" x2="622.0" y1="116" y2="406" stroke="#c2c2c2"/>
+<text x="622.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">0</text>
+<line x1="672.0" x2="672.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<line x1="722.0" x2="722.0" y1="116" y2="406" stroke="#e7e7e7"/>
+<text x="722.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">50</text>
+<line x1="772.0" x2="772.0" y1="116" y2="406" stroke="#e7e7e7"/>
 <line x1="822.0" x2="822.0" y1="116" y2="406" stroke="#e7e7e7"/>
 <text x="822.0" y="422.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">100</text>
 <text x="20.0" y="136.0" fill="#666666" font-size="11" font-weight="400" text-anchor="start">5 frames per second</text>
 <text x="20.0" y="332.0" fill="#666666" font-size="11" font-weight="400" text-anchor="start">Every frame</text>
 <text x="20.0" y="162.0" fill="#191919" font-size="12" font-weight="400" text-anchor="start">YOLOv9-s</text>
-<path d="M142.0 149H206.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
-<text x="214.0" y="157.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">45.9</text>
-<path d="M142.0 159H210.1a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
-<text x="218.1" y="167.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">48.7</text>
-<path d="M320.0 149H381.7a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#257de0"/>
-<text x="389.7" y="157.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">44.3</text>
-<path d="M320.0 159H391.9a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#f47230"/>
-<text x="399.9" y="167.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">51.3</text>
-<path d="M498.0 149H520.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#257de0"/>
-<text x="528.4" y="157.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">17.4</text>
-<path d="M498.0 159H526.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#f47230"/>
-<text x="534.2" y="167.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">21.4</text>
-<path d="M676.0 154H799.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H676.0z" fill="#257de0"/>
-<text x="807.0" y="162.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">86.3</text>
+<path d="M142.0 149H230.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
+<text x="238.8" y="157.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">45.9</text>
+<path d="M142.0 159H236.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
+<text x="244.4" y="167.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">48.7</text>
+<path d="M382.0 149H467.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#257de0"/>
+<text x="475.6" y="157.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">44.3</text>
+<path d="M382.0 159H481.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#f47230"/>
+<text x="489.6" y="167.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">51.3</text>
+<path d="M622.0 149H653.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#257de0"/>
+<text x="661.8" y="157.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">17.4</text>
+<path d="M622.0 159H661.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#f47230"/>
+<text x="669.8" y="167.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">21.4</text>
 <text x="20.0" y="194.0" fill="#191919" font-size="12" font-weight="400" text-anchor="start">YOLOv9-c</text>
-<path d="M142.0 181H218.9a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
-<text x="226.9" y="189.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">54.7</text>
-<path d="M142.0 191H222.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
-<text x="230.4" y="199.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.1</text>
-<path d="M320.0 181H386.1a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#257de0"/>
-<text x="394.1" y="189.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">47.3</text>
-<path d="M320.0 191H401.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#f47230"/>
-<text x="409.2" y="199.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.7</text>
-<path d="M498.0 181H525.7a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#257de0"/>
-<text x="533.7" y="189.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">21.0</text>
-<path d="M498.0 191H534.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#f47230"/>
-<text x="542.6" y="199.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">27.1</text>
-<path d="M676.0 186H799.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H676.0z" fill="#257de0"/>
-<text x="807.0" y="194.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">86.3</text>
+<path d="M142.0 181H248.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
+<text x="256.4" y="189.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">54.7</text>
+<path d="M142.0 191H253.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
+<text x="261.2" y="199.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.1</text>
+<path d="M382.0 181H473.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#257de0"/>
+<text x="481.6" y="189.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">47.3</text>
+<path d="M382.0 191H494.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#f47230"/>
+<text x="502.4" y="199.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.7</text>
+<path d="M622.0 181H661.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#257de0"/>
+<text x="669.0" y="189.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">21.0</text>
+<path d="M622.0 191H673.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#f47230"/>
+<text x="681.2" y="199.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">27.1</text>
 <text x="20.0" y="226.0" fill="#191919" font-size="12" font-weight="400" text-anchor="start">YOLOX-M</text>
-<path d="M142.0 213H223.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
-<text x="231.2" y="221.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">57.7</text>
-<path d="M142.0 223H222.9a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
-<text x="230.9" y="231.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.5</text>
-<path d="M320.0 213H384.7a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#257de0"/>
-<text x="392.7" y="221.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">46.4</text>
-<path d="M320.0 223H399.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#f47230"/>
-<text x="407.6" y="231.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.6</text>
-<path d="M498.0 213H566.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#257de0"/>
-<text x="574.2" y="221.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">48.8</text>
-<path d="M498.0 223H568.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#f47230"/>
-<text x="576.4" y="231.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">50.3</text>
-<path d="M676.0 218H791.7a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H676.0z" fill="#257de0"/>
-<text x="799.7" y="226.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">81.3</text>
+<path d="M142.0 213H254.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
+<text x="262.4" y="221.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">57.7</text>
+<path d="M142.0 223H254.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
+<text x="262.0" y="231.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.5</text>
+<path d="M382.0 213H471.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#257de0"/>
+<text x="479.8" y="221.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">46.4</text>
+<path d="M382.0 223H492.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#f47230"/>
+<text x="500.2" y="231.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.6</text>
+<path d="M622.0 213H716.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#257de0"/>
+<text x="724.6" y="221.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">48.8</text>
+<path d="M622.0 223H719.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#f47230"/>
+<text x="727.6" y="231.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">50.3</text>
 <text x="20.0" y="258.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">YOLOX-L</text>
-<path d="M142.0 245H226.5a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
-<text x="234.5" y="253.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">59.9</text>
-<path d="M142.0 255H225.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
-<text x="233.6" y="263.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">59.3</text>
-<path d="M320.0 245H386.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#257de0"/>
-<text x="394.6" y="253.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">47.7</text>
-<path d="M320.0 255H403.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#f47230"/>
-<text x="411.0" y="263.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">58.9</text>
-<path d="M498.0 245H557.5a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#257de0"/>
-<text x="565.5" y="253.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">42.8</text>
-<path d="M498.0 255H561.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#f47230"/>
-<text x="569.0" y="263.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">45.2</text>
-<path d="M676.0 250H795.5a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H676.0z" fill="#257de0"/>
-<text x="803.5" y="258.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">83.9</text>
+<path d="M142.0 245H258.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
+<text x="266.8" y="253.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">59.9</text>
+<path d="M142.0 255H257.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
+<text x="265.6" y="263.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">59.3</text>
+<path d="M382.0 245H474.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#257de0"/>
+<text x="482.4" y="253.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">47.7</text>
+<path d="M382.0 255H496.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#f47230"/>
+<text x="504.8" y="263.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">58.9</text>
+<path d="M622.0 245H704.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#257de0"/>
+<text x="712.6" y="253.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">42.8</text>
+<path d="M622.0 255H709.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#f47230"/>
+<text x="717.4" y="263.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">45.2</text>
 <text x="20.0" y="290.0" fill="#191919" font-size="12" font-weight="400" text-anchor="start">RT-DETR-R101</text>
-<path d="M142.0 277H217.3a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
-<text x="225.3" y="285.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">53.6</text>
-<path d="M142.0 287H220.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
-<text x="228.0" y="295.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">55.5</text>
-<path d="M320.0 277H382.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#257de0"/>
-<text x="390.8" y="285.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">45.1</text>
-<path d="M320.0 287H399.5a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#f47230"/>
-<text x="407.5" y="295.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.5</text>
-<path d="M498.0 277H526.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#257de0"/>
-<text x="534.0" y="285.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">21.2</text>
-<path d="M498.0 287H550.3a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#f47230"/>
-<text x="558.3" y="295.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">37.9</text>
-<path d="M676.0 282H780.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H676.0z" fill="#257de0"/>
-<text x="788.0" y="290.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">73.3</text>
+<path d="M142.0 277H246.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
+<text x="254.2" y="285.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">53.6</text>
+<path d="M142.0 287H250.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
+<text x="258.0" y="295.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">55.5</text>
+<path d="M382.0 277H469.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#257de0"/>
+<text x="477.2" y="285.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">45.1</text>
+<path d="M382.0 287H492.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#f47230"/>
+<text x="500.0" y="295.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.5</text>
+<path d="M622.0 277H661.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#257de0"/>
+<text x="669.4" y="285.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">21.2</text>
+<path d="M622.0 287H694.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#f47230"/>
+<text x="702.8" y="295.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">37.9</text>
 <text x="20.0" y="358.0" fill="#191919" font-size="12" font-weight="400" text-anchor="start">YOLOv9-c</text>
-<path d="M142.0 345H221.3a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
-<text x="229.3" y="353.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">56.4</text>
-<path d="M142.0 355H221.1a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
-<text x="229.1" y="363.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.2</text>
-<path d="M320.0 345H397.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#257de0"/>
-<text x="405.2" y="353.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">54.9</text>
-<path d="M320.0 355H403.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#f47230"/>
-<text x="411.0" y="363.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">58.9</text>
-<path d="M498.0 345H534.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#257de0"/>
-<text x="542.4" y="353.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">27.0</text>
-<path d="M498.0 355H540.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#f47230"/>
-<text x="548.6" y="363.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">31.2</text>
-<text x="749.0" y="358.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">not tested</text>
+<path d="M142.0 345H251.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
+<text x="259.8" y="353.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">56.4</text>
+<path d="M142.0 355H251.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
+<text x="259.4" y="363.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.2</text>
+<path d="M382.0 345H488.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#257de0"/>
+<text x="496.8" y="353.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">54.9</text>
+<path d="M382.0 355H496.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#f47230"/>
+<text x="504.8" y="363.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">58.9</text>
+<path d="M622.0 345H673.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#257de0"/>
+<text x="681.0" y="353.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">27.0</text>
+<path d="M622.0 355H681.4a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#f47230"/>
+<text x="689.4" y="363.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">31.2</text>
 <text x="20.0" y="390.0" fill="#191919" font-size="12" font-weight="600" text-anchor="start">YOLOX-L</text>
-<path d="M142.0 377H228.5a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
-<text x="236.5" y="385.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">61.3</text>
-<path d="M142.0 387H220.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
-<text x="228.8" y="395.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.0</text>
-<path d="M320.0 377H396.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#257de0"/>
-<text x="404.6" y="385.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">54.5</text>
-<path d="M320.0 387H400.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H320.0z" fill="#f47230"/>
-<text x="408.8" y="395.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.4</text>
-<path d="M498.0 377H563.3a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#257de0"/>
-<text x="571.3" y="385.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">46.8</text>
-<path d="M498.0 387H562.3a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H498.0z" fill="#f47230"/>
-<text x="570.3" y="395.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">46.1</text>
-<text x="749.0" y="390.0" fill="#666666" font-size="11" font-weight="400" text-anchor="middle">not tested</text>
-<text x="20.0" y="446.0" fill="#666666" font-size="11" font-weight="400" text-anchor="start">YOLOX-L (bold) is the detector chosen for tuning. The other trackers were not run on our own clips.</text></svg>
+<path d="M142.0 377H261.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#257de0"/>
+<text x="269.6" y="385.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">61.3</text>
+<path d="M142.0 387H251.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H142.0z" fill="#f47230"/>
+<text x="259.0" y="395.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">56.0</text>
+<path d="M382.0 377H488.0a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#257de0"/>
+<text x="496.0" y="385.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">54.5</text>
+<path d="M382.0 387H493.8a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H382.0z" fill="#f47230"/>
+<text x="501.8" y="395.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">57.4</text>
+<path d="M622.0 377H712.6a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#257de0"/>
+<text x="720.6" y="385.0" fill="#191919" font-size="10.5" font-weight="400" text-anchor="start">46.8</text>
+<path d="M622.0 387H711.2a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3H622.0z" fill="#f47230"/>
+<text x="719.2" y="395.0" fill="#666666" font-size="10.5" font-weight="400" text-anchor="start">46.1</text>
+<text x="20.0" y="446.0" fill="#666666" font-size="11" font-weight="400" text-anchor="start">YOLOX-L (bold) is the detector chosen for tuning.</text></svg>
