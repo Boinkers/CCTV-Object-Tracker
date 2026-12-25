@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import signal
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,15 +17,20 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import prepare
+from .jobs import Job
 from .prepare import ROOT
 
 PAGE = Path(__file__).with_name("index.html")
+JOB = Job()
 
 
 def clips() -> dict[str, dict]:
     ready = (f for f in sorted(prepare.DATA.glob("*.json"))
              if f.with_suffix(".mp4").exists() and prepare.models(f.stem))
-    return {f.stem: json.loads(f.read_text()) | {"models": prepare.models(f.stem)} for f in ready}
+    out = {f.stem: json.loads(f.read_text()) | {"models": prepare.models(f.stem)} for f in ready}
+    for about in out.values():
+        about.pop("source", None)
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -38,7 +44,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/clips":
-            return self._send(200, json.dumps(list(clips().values())).encode())
+            return self._send(200, json.dumps({"clips": list(clips().values()),
+                                               "can_run": list(prepare.files())}).encode())
+        if path == "/api/job":
+            return self._send(200, json.dumps(JOB.state).encode())
         m = re.fullmatch(r"/(api/tracks|video)/([\w-]+)", path)
         if not m or m[2] not in clips():
             return self._send(404, b"not found", "text/plain")
@@ -53,6 +62,26 @@ class Handler(BaseHTTPRequestHandler):
         if run.returncode:                 # show the tracker's own error on the page
             return self._send(500, run.stderr[-3000:], "text/plain; charset=utf-8")
         self._send(200, run.stdout)
+
+    def do_POST(self) -> None:
+        # a page elsewhere can send a POST here without reading the answer, so check who asks
+        host = self.headers.get("Host") or ""
+        if (host.rsplit(":", 1)[0] not in ("localhost", "127.0.0.1")
+                or self.headers.get("Origin") != f"http://{host}"):
+            return self._send(403, b"only the site itself may do this", "text/plain")
+        url = urlsplit(self.path)
+        if url.path == "/api/stop":
+            JOB.stop()
+            return self._send(200, json.dumps(JOB.state).encode())
+        m, known = re.fullmatch(r"/api/run/([\w-]+)", url.path), clips()
+        model = parse_qs(url.query).get("model", [""])[0]
+        if not m or m[1] not in known or model not in prepare.files():
+            return self._send(404, b"not found", "text/plain")
+        if model in known[m[1]]["models"]:
+            return self._send(409, b"already done", "text/plain")
+        if why := JOB.start(m[1], model, known[m[1]]["camera"]):
+            return self._send(409, why.encode(), "text/plain; charset=utf-8")
+        self._send(202, json.dumps(JOB.state).encode())
 
     def _send(self, code: int, body: bytes, kind: str = "application/json") -> None:
         self.send_response(code)
@@ -105,11 +134,14 @@ def main() -> int:
     if not clips():
         raise SystemExit("No clips yet. First run: python -m viewer.prepare CLIP [CLIP ...]")
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())     # so a run does not go on alone
     print(f"Open http://localhost:{a.port}    (Ctrl+C stops it)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        JOB.stop()
     return 0
 
 

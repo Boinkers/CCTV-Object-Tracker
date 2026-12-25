@@ -21,7 +21,8 @@ Run commands from this folder.
 | `tracker/scene.py` | Colour / low-light / IR detection |
 | `tracker/tracker.py` | Matching stages and track lifecycle |
 | `adapters/detections.py` | LibreYOLO and RF-DETR input |
-| `adapters/onnx_yolo.py` | Runs exported `.onnx` models |
+| `adapters/onnx_yolo.py` | Runs exported `.onnx` models: YOLOv9, YOLOX, RT-DETR |
+| `models/` | Put model files here for the replay site |
 | `adapters/closeup.py` | Picks one small area per frame to look at again |
 | `adapters/appearance.py` | Clothing colours, to keep people apart |
 | `analytics/camera.py`, `cameras/*.json` | Zones and masks of each camera |
@@ -200,6 +201,19 @@ for each view.
 - Known limits: in packed car parks and bicycle racks an ID can hop more than once and still be
   reported. A vehicle parked inside a zone raises an "enter" alert when it drives off.
 
+## Changes in v14.2
+
+- Someone who comes back where they were last seen (within `look_veto_near`, 0.3 of their height)
+  keeps their ID even if their clothes look somewhat different, as light and glare can do. Until
+  now one missed frame was enough to refuse them. A wholly different outfit still gets a new ID.
+- With YOLOX-L at 5 per second, 6 of our 10 clips have correct alerts (5 before) and IDF1 rises from
+  82.6 to 83.6. ID changes: VIRAT tuning videos 111 to 107, MOT17 fixed cameras 96 to 93, MOT20 1486
+  to 1462, MOT17 moving cameras 486 to 493. The table above still shows version 14.
+- The replay site has a list of models to compare. It picks up any model file put in `models/`, and
+  can run it on a clip.
+- `OnnxYolo` also runs YOLOX and RT-DETR, which it recognises from LibreYOLO's own export details.
+- Known problem: two people passing behind a pole can still cause an extra ID.
+
 ## Replay site
 
 ```
@@ -207,9 +221,10 @@ python -m viewer.prepare CLIP [CLIP ...]     # once per clip: runs the detector,
 python -m viewer                             # then open http://localhost:8765
 ```
 
-The Model list shows every detector that has a recording of the clips; changing it keeps you at the
-same moment. Add one with `prepare CLIP --model FILE --name "Its name"`, or put recordings made
-elsewhere in `viewer/data/NAME/CLIP.pkl`.
+The Model list shows every `.onnx` file in `models/`, by its file name; add a file, refresh the page
+and it is there. Changing the model keeps you at the same moment. If a model has not been run on a
+clip, the site offers to run it on this computer, one run at a time. `prepare CLIP --model NAME`
+does the same from the command line, and recordings made elsewhere go in `viewer/data/NAME/CLIP.pkl`.
 
 It runs the current tracker each time a clip opens, so "Rerun tracker" shows the effect of a
 code change at once. After changing `adapters/`, use `prepare --redo`. Mistakes are only known

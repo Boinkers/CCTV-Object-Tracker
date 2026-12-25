@@ -1,9 +1,11 @@
-"""Runs an exported YOLO .onnx file directly: no PyTorch, no LibreYOLO.
+"""Runs an exported YOLO, YOLOX or RT-DETR .onnx file directly: no PyTorch, no LibreYOLO.
 
 Exports of the same model can differ in box layout, corners (x1, y1, x2, y2) or
 centre plus size (cx, cy, w, h), and nothing in the file says which. Reading one
 as the other silently loses detections, so the layout is worked out from the
-output itself on the first frame.
+output itself on the first frame. Which kind of model it is, LibreYOLO's exports do say:
+YOLOX wants blue-green-red 0-255 and scores objects apart from classes; RT-DETR learned from
+pictures stretched to a square and gives centre plus size as fractions.
 """
 from __future__ import annotations
 
@@ -45,6 +47,8 @@ class OnnxYolo:
     squeezed into a small square input would otherwise lose most of its detail.
     """
 
+    family = ""             # "yolox", "rtdetr"; anything else is read as plain YOLO
+
     def __init__(self, path: str, conf: float = 0.08, nms_iou: float = 0.6,
                  providers: list[str] | None = None, names: dict[int, str] | None = None):
         if hasattr(ort, "preload_dlls"):
@@ -61,7 +65,8 @@ class OnnxYolo:
         self.input = inp.name
         self.dtype = np.float16 if "float16" in inp.type else np.float32
         self.size = [d if isinstance(d, int) else int(meta.get("imgsz", 640)) for d in inp.shape[2:]]
-        self.centred = meta.get("letterbox_pad", "center") == "center"
+        self.family = meta.get("model_family", "")
+        self.centred = (meta.get("letterbox_pad", "center") == "center" and self.family != "yolox")
         if names is None:
             if "names" not in meta:
                 raise ValueError("This model lists no class names; pass names={0: 'person', ...}")
@@ -104,16 +109,23 @@ class OnnxYolo:
         h, w = img.shape[:2]
         in_h, in_w = self.size
         scale = min(in_h / h, in_w / w)
-        nh, nw = round(h * scale), round(w * scale)
+        nh, nw, zoom = round(h * scale), round(w * scale), scale
+        if self.family == "rtdetr":
+            nh, nw, zoom = in_h, in_w, np.array([in_w / w, in_h / h] * 2)
         top, left = ((in_h - nh) // 2, (in_w - nw) // 2) if self.centred else (0, 0)
         canvas = np.full((in_h, in_w, 3), PAD, np.uint8)
         canvas[top:top + nh, left:left + nw] = cv2.resize(
             img, (nw, nh), interpolation=cv2.INTER_AREA if scale < 0.5 else cv2.INTER_LINEAR)
-        blob = canvas[..., ::-1].transpose(2, 0, 1)[None].astype(self.dtype) / 255
+        if self.family == "yolox":
+            blob = canvas.transpose(2, 0, 1)[None].astype(self.dtype)
+        else:
+            blob = canvas[..., ::-1].transpose(2, 0, 1)[None].astype(self.dtype) / 255
 
-        out = self.session.run(None, {self.input: blob})[0][0].astype(np.float32)
+        out = self._plain(self.session.run(None, {self.input: blob}))
         if out.shape[0] != 4 + len(self.names):
             raise ValueError(f"Unexpected output {out.shape}: not a plain YOLO detection export")
+        if self.family == "rtdetr":
+            self.corners = False
         if self.corners is None:       # corners always satisfy x1 <= x2 and y1 <= y2
             self.corners = bool((out[2] >= out[0]).all() and (out[3] >= out[1]).all())
         per_class = out[4 + self.wanted]
@@ -123,12 +135,23 @@ class OnnxYolo:
         b, score, cls = out[:4, ok].T, score[ok], self.wanted[best[ok]]
         if not self.corners:
             b = np.concatenate([b[:, :2] - b[:, 2:] / 2, b[:, :2] + b[:, 2:] / 2], axis=1)
-        b = (b - [left, top, left, top]) / scale
+        b = (b - [left, top, left, top]) / zoom
         b = b.clip(0, [w, h, w, h])
         ex, ey = 0.01 * w, 0.01 * h    # cut off by the view, not by the picture
         cut = (((b[:, 0] < ex) & (x1 > 0)) | ((b[:, 2] > w - ex) & (x2 < full_w))
                | ((b[:, 1] < ey) & (y1 > 0)) | ((b[:, 3] > h - ey) & (y2 < full_h)))
         return b + [x1, y1, x1, y1], score, cls, cut
+
+    def _plain(self, outputs: list[np.ndarray]) -> np.ndarray:
+        """The model's answer as plain YOLO gives it: (4 + classes, boxes), in input pixels."""
+        out = outputs[0][0].astype(np.float32)
+        if self.family == "yolox":         # x, y, w, h, object, classes
+            out = out.T if out.shape[1] == 5 + len(self.names) else out
+            return np.concatenate([out[:4], out[4:5] * out[5:]])
+        if self.family == "rtdetr":
+            boxes = outputs[1][0].astype(np.float32) * np.float32([*self.size[::-1]] * 2)
+            return np.concatenate([boxes, 1 / (1 + np.exp(-out))], axis=1).T
+        return out
 
     def _only_small(self, parts, short: int):
         """What the close-up may add: small, complete things. It sees only a piece of

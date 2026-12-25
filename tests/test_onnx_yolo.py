@@ -68,3 +68,25 @@ def test_closeup_of_someone_behind_keeps_the_person_in_front():
     behind = raw([[140, 60, 180, 130]], [[.4, 0, 0]], True)        # 920..1000 x 120..260
     out = fake([front, behind])(np.zeros((1280, 1280, 3), np.uint8), closeup=(640, 0, 640))
     assert sorted(out.xyxy.round().tolist()) == [[800, 160, 960, 600], [920, 120, 1000, 260]]
+
+
+def test_yolox_gets_bgr_0_255_and_multiplies_object_and_class_scores():
+    d, seen = fake([]), []
+    d.family = "yolox"
+    out = np.array([[160, 80, 40, 20, .5, .8, 0, 0], [10, 10, 4, 4, .1, 0, 0, .1]], np.float32)
+    d.session = type("S", (), {"run": lambda s, _, feed: seen.append(feed["images"]) or [out[None]]})()
+    frame = np.zeros((320, 320, 3), np.uint8)
+    frame[..., 0] = 200                                            # blue
+    det = d(frame)
+    assert seen[0][0, :, 5, 5].tolist() == [200, 0, 0]
+    assert det.xyxy.tolist() == [[140, 70, 180, 90]] and det.scores.round(3).tolist() == [.4]
+
+
+def test_rtdetr_sees_a_stretched_picture():
+    d, seen = fake([]), []
+    d.family = "rtdetr"
+    logits, boxes = np.array([[2., -9, -9]], np.float32), np.array([[.5, .5, .25, .5]], np.float32)
+    d.session = type("S", (), {"run": lambda s, _, feed: seen.append(feed["images"]) or [logits[None], boxes[None]]})()
+    b, score, cls, _ = d._detect(np.full((360, 640, 3), 255, np.uint8), (0, 0, 640, 360))
+    assert (seen[0] == 1).all()                                    # no padding
+    assert b.tolist() == [[240, 90, 400, 270]] and cls.tolist() == [0] and abs(score[0] - .881) < .001

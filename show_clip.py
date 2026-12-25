@@ -61,13 +61,15 @@ class Clock:
 
 
 def main(path: str, model: str, size_in: int, spots: list, camera: str | None = None,
-         target_fps: float = 5.0, record: str | None = None) -> None:
+         target_fps: float = 5.0, record: str | None = None, progress: bool = False) -> None:
     detect, names, about, model_size = load_detector(model, size_in)
+    on = "CPU" if "CPUExecution" in about else "GPU"
     cam = Camera.load(camera) if camera else None
     closeup = CloseUp(model_size, cam.movement_masks if cam else None) if model_size else None
     tracker, scene = Tracker(), SceneMonitor()
     clip = cv2.VideoCapture(path)
     source_fps = clip.get(cv2.CAP_PROP_FPS) or 10
+    length = max(1.0, clip.get(cv2.CAP_PROP_FRAME_COUNT))
     fps = min(target_fps, source_fps)
     size = int(clip.get(3)), int(clip.get(4))
     shrink = min(1.0, MAX_WIDTH / size[0])
@@ -145,9 +147,13 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
                     cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
         writer.write(frame)
         n += 1
+        if progress:
+            print(f"progress {min(1.0, clock.count / length):.4f} {on}", flush=True)
     writer.release()
     if record:                             # lets bench/ids.py replay the tracker in seconds
-        Path(record).write_bytes(pickle.dumps({"size": size, "frames": recorded}))
+        part = Path(record).with_suffix(".part")
+        part.write_bytes(pickle.dumps({"size": size, "frames": recorded}))
+        part.replace(record)
 
     print(f"\n{about}")
     print(f"{src.name}: {size[0]}x{size[1]}, {n} frames, {now:.0f} s")
@@ -191,6 +197,7 @@ if __name__ == "__main__":
                    help="false-alarm spot, as fractions of the picture; repeat as needed")
     p.add_argument("--camera", help="JSON file with zones and masks, e.g. cameras/front_road.json")
     p.add_argument("--record", help="save what the detector saw to this file, for bench/ids.py")
+    p.add_argument("--progress", action="store_true", help="print how far it is after every frame")
     a = p.parse_args()
     main(a.clip, a.model, a.size, [[float(v) for v in s.split(",")] for s in a.ignore],
-         a.camera, a.fps, a.record)
+         a.camera, a.fps, a.record, a.progress)

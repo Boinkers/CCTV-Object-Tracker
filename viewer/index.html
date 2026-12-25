@@ -42,6 +42,14 @@ main { position: relative; min-width: 0; min-height: 0; background: #000; }
 #view.drag { cursor: grabbing; }
 #msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; white-space: pre-wrap; pointer-events: none; }
 #msg:empty { display: none; }
+#ask { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #000; }
+#ask[hidden] { display: none; }
+#ask p { white-space: pre-wrap; margin: 0; max-width: 46ch; } #ask progress { width: 260px; }
+#ask div { display: flex; gap: 8px; }
+.main { background: var(--accent); border-color: var(--accent); color: #1b1503; font-weight: 600; }
+.main:hover { background: #ffcb66; }
+#job { margin: 0 0 16px; } #job[hidden] { display: none; } #job progress { width: 100%; }
+progress { accent-color: var(--accent); }
 footer { grid-column: 1 / -1; border-top: 1px solid var(--line); background: var(--panel); padding: 9px 14px 12px; min-width: 0; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bar .gap { flex: 1; }
@@ -65,11 +73,13 @@ kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: 1
 <body>
 <aside id="clips">
   <label id="pickModel" hidden>Model<select id="model" title="Which detector's boxes the tracker gets"></select></label>
+  <div id="job" class="note" role="status" hidden></div>
   <h2>Clips</h2>
 </aside>
 <main>
   <canvas id="view" aria-label="Video with tracking boxes"></canvas>
   <div id="msg" role="status">Pick a clip</div>
+  <div id="ask" hidden></div>
 </main>
 <aside id="info">
   <section id="scores"></section>
@@ -117,6 +127,7 @@ const video = document.createElement("video");
 video.muted = true; video.playsInline = true; video.preload = "auto";
 const view = $("view"), ctx = view.getContext("2d"), time = $("time"), tctx = time.getContext("2d");
 const has = new Map();      // clip -> models that recorded it
+let canRun = [], job = { state: "none" }, opened = null, lastModel = null;
 let clip = null;            // everything about the open clip
 let frame = 0;              // video frame on screen
 let zoom = 1, panX = 0, panY = 0, picked = null, loading = 0;
@@ -128,9 +139,10 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 
 // ---------------------------------------------------------------- loading
 async function start() {
-  const all = await (await fetch("/api/clips")).json();
+  const { clips: all, can_run } = await (await fetch("/api/clips")).json();
+  canRun = can_run;
   for (const c of all) has.set(c.name, c.models);
-  const names = [...new Set(all.flatMap(c => c.models))];
+  const names = [...new Set([...all.flatMap(c => c.models), ...canRun])];
   $("model").append(...names.map(n => new Option(n, n)));
   $("pickModel").hidden = names.length < 2;
   if (names.includes(localStorage.model)) $("model").value = localStorage.model;
@@ -141,6 +153,7 @@ async function start() {
     b.onclick = () => open(c.name);
     $("clips").append(b);
   }
+  watch();
   const [name, t] = decodeURIComponent(location.hash.slice(1)).split("@");
   const first = all.find(c => c.name === name) || all.find(c => c.name === "Front_Road") || all[0];
   if (first) open(first.name, +t || 0);
@@ -150,10 +163,17 @@ async function open(name, at = 0) {
   const mine = ++loading;
   video.pause();
   const model = $("model").value;
-  for (const o of $("model").options) o.disabled = !has.get(name).includes(o.value);
-  $("msg").textContent = "Running the tracker …";
-  if (!has.get(name).includes(model)) { clip = null; $("msg").textContent = `${model} has not been run on this clip. Choose another model.`; draw(); return; }
+  opened = name;
+  for (const o of $("model").options) o.textContent = has.get(name).includes(o.value) ? o.value : `${o.value} (not run yet)`;
   for (const b of $("clips").querySelectorAll("button")) b.setAttribute("aria-current", b.dataset.name === name);
+  asking(false);
+  $("msg").textContent = "Running the tracker …";
+  if (!has.get(name).includes(model)) {
+    if (clip && clip.name !== name) { clip = null; draw(); }
+    $("msg").textContent = "";
+    return showAsk();
+  }
+  lastModel = model;
   let data;
   try {
     const r = await fetch(`/api/tracks/${name}?model=${encodeURIComponent(model)}`);
@@ -174,6 +194,75 @@ async function open(name, at = 0) {
   showScores(); showEvents(); sizeTime();
   $("msg").textContent = "";
   if (same) seek(frame); else toTime(at);
+}
+
+// ---------------------------------------------------------------- running a model on this computer
+const shownName = n => n.replaceAll("_", " ");
+const howLong = s => s == null ? "" : s < 90 ? `about ${Math.max(5, Math.ceil(s / 5) * 5)} seconds left` : `about ${Math.round(s / 60)} minutes left`;
+const button = (text, act, cls) => { const b = el("button", text, cls); b.onclick = act; return b; };
+function back() {           // the last model that has this clip
+  const h = has.get(opened);
+  $("model").value = h.includes(lastModel) ? lastModel : h[0];
+  localStorage.model = $("model").value;
+  open(opened);
+}
+function asking(on) {       // nothing else on the page belongs to a clip without tracks
+  $("ask").hidden = !on;
+  $("info").inert = document.querySelector("footer").inert = on;
+  $("info").style.visibility = document.querySelector("footer").style.visibility = on ? "hidden" : "";
+}
+function showAsk(problem) {
+  const model = $("model").value, box = $("ask"), row = el("div");
+  const busy = job.state === "running", mine = busy && job.clip === opened && job.model === model;
+  const text = !job.done ? "Loading the model" : `${Math.floor(job.done * 100)}%  ${howLong(job.left)}`
+    + (job.on === "CPU" ? ". On the processor, which is slow: the graphics card was not available" : "");
+  const key = mine ? `${opened} ${model}` : "";
+  if (mine && !box.hidden && box.dataset.key === key) {      // leave the buttons alone while it runs
+    if (job.done) box.querySelector("progress").value = job.done;
+    box.querySelector(".note").textContent = text;
+    return;
+  }
+  box.dataset.key = key;
+  video.pause(); asking(true); box.replaceChildren();
+  if (mine) {
+    const bar = el("progress"); if (job.done) bar.value = job.done;
+    box.append(el("p", `Running ${model} on ${shownName(opened)}`), bar,
+      el("p", text, "note"));
+    row.append(button("Stop", stopRun), button("Watch another model meanwhile", back));
+  } else {
+    box.append(el("p", problem || `${model} has not been run on ${shownName(opened)} yet. Run it now on this computer?`));
+    if (!canRun.includes(model)) box.append(el("p", `There is no ${model}.onnx in the models folder.`, "note"));
+    else if (busy) box.append(el("p", `${job.model} is still running on ${shownName(job.clip)}. One run at a time.`, "note"));
+    else { box.append(el("p", "Large models can take many times the length of the video.", "note")); row.append(button("Run it", startRun, "main")); }
+    row.append(button("Go back", back));
+  }
+  box.append(row);
+}
+async function startRun() {
+  const r = await fetch(`/api/run/${opened}?model=${encodeURIComponent($("model").value)}`, { method: "POST" });
+  if (!r.ok) return showAsk(await r.text());
+  watch();
+}
+async function stopRun() { await fetch("/api/stop", { method: "POST" }); watch(); }
+let watching = 0;
+async function watch() {
+  clearTimeout(watching);
+  const before = job;
+  try { job = await (await fetch("/api/job")).json(); } catch { watching = setTimeout(watch, 3000); return; }
+  const here = opened === job.clip && $("model").value === job.model, waiting = !$("ask").hidden;
+  const box = $("job"), on = `${job.model} on ${shownName(job.clip || "")}`;
+  if (job.state === "running") {
+    const bar = el("progress"); if (job.done) bar.value = job.done;
+    box.hidden = false; box.replaceChildren(el("div", `Running ${on}`), bar);
+    if (waiting) showAsk();
+    watching = setTimeout(watch, 1000);
+  } else if (before.state === "running") {
+    if (job.state === "ready" && !has.get(job.clip).includes(job.model)) has.get(job.clip).push(job.model);
+    box.replaceChildren(el("div", { ready: `Done: ${on}`, stopped: `Stopped: ${on}`, failed: `Failed: ${on}` }[job.state] || ""));
+    if (job.state === "ready") for (const o of $("model").options) if (o.value === job.model && opened === job.clip) o.textContent = o.value;
+    if (waiting && here && job.state === "ready") open(opened);
+    else if (waiting) showAsk(here && job.state === "failed" ? `${on} failed.\n${job.error.trim().split("\n").pop()}` : undefined);
+  } else box.hidden = true;
 }
 
 function mistakes(events) {
@@ -436,17 +525,16 @@ $("start").onclick = () => seek(0);
 $("back5").onclick = () => clip && toTime(clip.seen[at()].t - 5); $("fwd5").onclick = () => clip && toTime(clip.seen[at()].t + 5);
 $("pmis").onclick = () => jump(-1); $("nmis").onclick = () => jump(1);
 $("fit").onclick = () => { fit(); draw(); };
-$("reload").onclick = () => clip && open(clip.name);
+$("reload").onclick = () => opened && open(opened);
 $("model").onchange = () => {
   localStorage.model = $("model").value;
-  const now = $("clips").querySelector("button[aria-current=true]");
-  if (now) open(now.dataset.name);      // the same clip stays at the same moment
+  if (opened) open(opened);      // the same clip stays at the same moment
 };
 $("speed").onchange = () => { video.playbackRate = +$("speed").value; };
 for (const id of ["oTracks", "oHidden", "oTrails", "oDets", "oTruth", "oZones"]) $(id).onchange = draw;
 
 document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("select")) return;
+  if (!$("ask").hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.matches("select")) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   const act = { " ": toggle, ArrowLeft: () => step(-1), ArrowRight: () => step(1), ",": () => { video.pause(); seek(frame - 1); },
     ".": () => { video.pause(); seek(frame + 1); }, j: () => $("back5").click(), l: () => $("fwd5").click(), n: () => jump(1), p: () => jump(-1),

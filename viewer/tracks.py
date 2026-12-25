@@ -20,6 +20,7 @@ from .prepare import DATA, DEFAULT, ROOT, recording
 
 def build(name: str, model: str = DEFAULT) -> dict:
     about = json.loads((DATA / f"{name}.json").read_text())
+    about.pop("source", None)
     rec = pickle.loads(recording(name, model).read_bytes())
     size = np.array([*rec["size"]] * 2, float)
     trk, frames, shown = Tracker(), [], {}

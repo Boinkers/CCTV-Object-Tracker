@@ -5,7 +5,7 @@ Python multi-object tracker (people and vehicles) for 24/7 CCTV, day and night.
 use all of it, detection code included, in place of its current tracker. Live streams, MQTT
 and alert features belong to that project.
 Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
-`README.md` has the file map and the change history (v2 to v14.1).
+`README.md` has the file map and the change history (v2 to v14.2).
 
 ## Rules from the owner
 
@@ -21,7 +21,8 @@ Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
   Target: zero false alerts, and an alert within 5 s of someone entering a zone.
 - For now, test only on the laptop (Dell Precision 5550, i9, 64 GB, Quadro T2000 4 GB,
   Ubuntu 24.04 in WSL2). No Hailo. RTX 5050 and OptiPlex iGPU come later.
-- Detector: `~/libre-v9s-320.onnx` (YOLOv9-s, fixed 320x320 input). Do not commit it.
+- Detector: `~/libre-v9s-320.onnx` (YOLOv9-s, fixed 320x320 input). Do not commit it. Others are in
+  `models/`, which git ignores; the replay site can run them.
 
 ## Requirements (owner's original answers)
 
@@ -51,7 +52,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 79 tests, about 40 s
+python -m pytest -q                 # 84 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx
@@ -102,6 +103,10 @@ No measured benefit:
   street light.
 - Swapping IDs back after a huddle by comparing clothing.
 - Close-up "losing interest" in places where it finds nothing.
+- Measured in v14.2 with YOLOX-L: keeping hidden people longer than 3 s (more IDs shared between
+  people); a lower `shadow_share` (misses a few more people, worse on moving cameras); more room for
+  fast walkers in `_out_of_place` (much worse in crowds); a lower `w_look` (VIRAT better, own clips
+  slightly worse); starting tracks at 0.40 (hardly finds more people, more repeats).
 - Measured in v11 with `--shake`: matching "same place" boxes before all others, and strong
   and weak boxes in one round (both much worse: weak boxes in a crowd are junk); not learning
   clothes that differ (lucky at one value only); a slow clothing memory to swap IDs back.
