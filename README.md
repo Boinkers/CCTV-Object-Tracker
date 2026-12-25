@@ -233,6 +233,15 @@ for each view.
 - "Model views" outlines what the model was given in each frame: the whole picture, the overlapping
   squares and the close-up. Recordings made before v14.4 do not hold the close-up.
 
+## Changes in v14.5
+
+- The close-up looks at the right things far more often. Scattered movement such as leaves used to
+  add up and win from a person; now it counts once per spot, at half weight. With a person or vehicle
+  in view, the close-up lands on one in 79 % of the frames instead of 37 % (nine own clips, YOLOv9-s).
+- On 28 VIRAT videos, 100 of 195 people are never found instead of 111, all in one scene with small,
+  distant people. Own clips barely change. Models of 640x640 get no close-up, so nothing changes there.
+- `bench/run.py` can read zone names with spaces.
+
 ## Replay site
 
 ```
