@@ -71,6 +71,41 @@ def test_only_the_site_itself_can_start_a_known_model_on_a_known_clip(get, tmp_p
     assert get(run, "POST", Origin="self")[0] == 202 and started == [("a", "New", None)]
 
 
+def test_model_details_come_from_the_file_and_a_broken_file_is_reported(get, tmp_path, monkeypatch):
+    from viewer import about
+    monkeypatch.setattr(prepare, "MODELS", tmp_path)
+    (tmp_path / "Big 1.onnx").write_bytes(b"x" * 2_000_000)
+    assert get("/api/model/Big%201")[0] == 500 and get("/api/model/Other")[0] == 404
+    meta = {"model_family": "yolox", "size": "l", "names": '{"0": "person", "1": "dog", "2": "car"}'}
+    session = type("S", (), {
+        "get_inputs": lambda s: [type("I", (), {"shape": ["batch", 3, 416, 640], "type": "tensor(float)"})],
+        "get_modelmeta": lambda s: type("M", (), {"custom_metadata_map": meta})})
+    monkeypatch.setattr(about.ort, "InferenceSession", lambda *a, **k: session())
+    got = json.loads(get("/api/model/Big%201")[1])
+    assert got["Input size"] == "640 × 416" and got["Type"] == "YOLOX L" and got["We use"] == "person, car"
+    assert got["File"] == "Big 1.onnx" and got["File size"] == "2 MB"
+
+
+def test_model_views_are_shown_and_old_recordings_still_open(tmp_path, monkeypatch):
+    import pickle
+    from adapters.detections import Detections
+    from tracker import SceneState
+    from viewer import tracks
+    for module in (prepare, tracks):
+        monkeypatch.setattr(module, "DATA", tmp_path)
+    (tmp_path / "a.json").write_text(json.dumps({"name": "a", "camera": None}))
+    frames = [(k, k / 5, Detections.empty(), SceneState()) for k in range(2)]
+    rec = {"size": (1280, 720), "frames": frames}
+    (tmp_path / "a.pkl").write_bytes(pickle.dumps(rec))
+    old = tracks.build("a")
+    assert old["squares"] == [[0, 0, .5625, 1], [.4375, 0, 1, 1]] and not old["closeups"] and old["run"] is None
+    run = {"on": "GPU", "ms": 200, "day": "2026-01-01"}
+    (tmp_path / "a.pkl").write_bytes(pickle.dumps(rec | {"closeups": [None, (640, 0, 360)], "run": run}))
+    new = tracks.build("a")
+    assert new["run"] == run and "closeup" not in new["seen"][0]
+    assert new["seen"][1]["closeup"] == [.5, 0, .7812, .5]
+
+
 def test_a_job_reports_progress_failure_and_stop(tmp_path, monkeypatch):
     from viewer import jobs
     monkeypatch.setattr(jobs, "source_of", lambda clip: tmp_path)

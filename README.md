@@ -226,6 +226,13 @@ for each view.
 - `Track.travelled` says whether a track has really moved; `report_still` in `tracker/config.py`
   decides whether a kind of object is reported before that (people yes, vehicles no).
 
+## Changes in v14.4
+
+- The replay site shows what the model file says about itself (input size, type, precision, what it
+  recognises) and, for new runs, the speed and whether it ran on the graphics card.
+- "Model views" outlines what the model was given in each frame: the whole picture, the overlapping
+  squares and the close-up. Recordings made before v14.4 do not hold the close-up.
+
 ## Replay site
 
 ```

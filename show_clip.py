@@ -83,7 +83,7 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
         raise SystemExit(f"Cannot read {path}")
     detect(first_frame)                    # warm up, so it is not timed
     zones = cam.zones_for(*size) if cam else []
-    monitor, alerts, recorded = ZoneMonitor(zones), [], []
+    monitor, alerts, recorded, closeups = ZoneMonitor(zones), [], [], []
     clip.set(cv2.CAP_PROP_POS_FRAMES, 0)
 
     ms = dict(read=0.0, where_to_look=0.0, detector=0.0, light_check=0.0, colours=0.0, tracker=0.0)
@@ -117,6 +117,7 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
         det.looks = describe(frame, det)
         x = time.perf_counter()
         recorded.append((clock.count - 1, now, det, state))
+        closeups.append(area)
         tracks = tracker.update(det, now, state)
         e = time.perf_counter()
         for key, dt in zip(ms, (b - a, w - b, c - w, d - c, x - d, e - x)):
@@ -152,7 +153,9 @@ def main(path: str, model: str, size_in: int, spots: list, camera: str | None = 
     writer.release()
     if record:                             # lets bench/ids.py replay the tracker in seconds
         part = Path(record).with_suffix(".part")
-        part.write_bytes(pickle.dumps({"size": size, "frames": recorded}))
+        part.write_bytes(pickle.dumps({
+            "size": size, "frames": recorded, "closeups": closeups,
+            "run": {"on": on, "ms": round(ms["detector"] / max(n, 1)), "day": f"{datetime.now():%Y-%m-%d}"}}))
         part.replace(record)
 
     print(f"\n{about}")

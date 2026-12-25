@@ -14,9 +14,10 @@ import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import prepare
+from .about import about
 from .jobs import Job
 from .prepare import ROOT
 
@@ -46,6 +47,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/clips":
             return self._send(200, json.dumps({"clips": list(clips().values()),
                                                "can_run": list(prepare.files())}).encode())
+        if m := re.fullmatch(r"/api/model/([\w .-]+)", unquote(path)):
+            if not (file := prepare.files().get(m[1])):
+                return self._send(404, b"no such model file", "text/plain")
+            try:
+                return self._send(200, json.dumps(about(file)).encode())
+            except Exception as e:         # broken or half-copied file: say so on the page
+                return self._send(500, str(e)[:300].encode(), "text/plain; charset=utf-8")
         if path == "/api/job":
             return self._send(200, json.dumps(JOB.state).encode())
         m = re.fullmatch(r"/(api/tracks|video)/([\w-]+)", path)

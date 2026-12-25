@@ -11,6 +11,7 @@ import sys
 
 import numpy as np
 
+from adapters.onnx_yolo import squares
 from analytics.camera import Camera
 from bench.ids import LABELS, score
 from tracker import Tracker
@@ -25,7 +26,8 @@ def build(name: str, model: str = DEFAULT) -> dict:
     size = np.array([*rec["size"]] * 2, float)
     trk, frames, shown = Tracker(), [], {}
     box = lambda b: [round(float(v), 4) for v in b / size]
-    for n, t, det, scene in rec["frames"]:
+    closeups = rec.get("closeups")         # recordings from before v14.4 lack them
+    for i, (n, t, det, scene) in enumerate(rec["frames"]):
         tracks = trk.update(det, t, scene)
         shown[t] = [(k.id, k.group.name.lower(), k.box / size) for k in tracks if k.observed]
         frames.append({
@@ -34,7 +36,12 @@ def build(name: str, model: str = DEFAULT) -> dict:
                        for k in tracks],
             "dets": [[int(g), *box(b), round(float(s), 2)]
                      for b, s, g in zip(det.xyxy, det.scores, det.groups)]})
-    out = {**about, "model": model, "seen": frames, "labels": None, "score": None, "events": [], "zones": {}}
+        if closeups and closeups[i]:
+            x, y, side = closeups[i]
+            frames[-1]["closeup"] = box(np.array([x, y, x + side, y + side]))
+    out = {**about, "model": model, "run": rec.get("run"), "closeups": closeups is not None,
+           "squares": [box(np.array(s)) for s in squares(*rec["size"])],
+           "seen": frames, "labels": None, "score": None, "events": [], "zones": {}}
     if about["camera"]:
         out["zones"] = {z.name: z.polygon.tolist() for z in Camera.load(str(ROOT / about["camera"])).zones}
     if (f := LABELS / f"{name}.json").exists():

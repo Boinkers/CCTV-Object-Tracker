@@ -48,6 +48,9 @@ main { position: relative; min-width: 0; min-height: 0; background: #000; }
 #ask div { display: flex; gap: 8px; }
 .main { background: var(--accent); border-color: var(--accent); color: #1b1503; font-weight: 600; }
 .main:hover { background: #ffcb66; }
+#facts { margin: 0 0 16px; font-size: 12.5px; }
+#facts dl { gap: 2px 10px; grid-template-columns: auto minmax(0, 1fr); } #facts dd { text-align: right; overflow-wrap: anywhere; }
+#facts summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
 #job { margin: 0 0 16px; } #job[hidden] { display: none; } #job progress { width: 100%; }
 progress { accent-color: var(--accent); }
 footer { grid-column: 1 / -1; border-top: 1px solid var(--line); background: var(--panel); padding: 9px 14px 12px; min-width: 0; }
@@ -64,6 +67,7 @@ kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: 1
 @media (max-width: 1000px) {
   body { grid-template: auto minmax(240px, 1fr) auto auto / 1fr; height: auto; min-height: 100%; }
   #clips { display: flex; gap: 4px; border: 0; padding: 6px; overflow-x: auto; } #clips h2 { display: none; }
+  #facts { flex: none; max-width: 260px; margin: 0; }
   #pickModel { flex: none; margin: 0 6px 0 0; } #model { width: auto; margin: 0; }
   .row { white-space: nowrap; } main { min-height: 45vh; }
   #info { grid-row: 4; border: 0; }
@@ -73,6 +77,7 @@ kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: 1
 <body>
 <aside id="clips">
   <label id="pickModel" hidden>Model<select id="model" title="Which detector's boxes the tracker gets"></select></label>
+  <details id="facts" open><summary>Model information</summary><dl></dl></details>
   <div id="job" class="note" role="status" hidden></div>
   <h2>Clips</h2>
 </aside>
@@ -114,6 +119,7 @@ kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: 1
     <label class="tick"><input type="checkbox" id="oTrails">Trails</label>
     <label class="tick" title="Every box the detector gave, with its score"><input type="checkbox" id="oDets">Detections</label>
     <label class="tick" title="Who is really who, labelled by hand"><input type="checkbox" id="oTruth">True names</label>
+    <label class="tick" title="The parts of the picture the model was given: all of it, the squares, and the close-up"><input type="checkbox" id="oViews">Model views</label>
     <label class="tick"><input type="checkbox" id="oZones">Zones</label>
     <button id="fit" title="F">Fit</button>
     <button id="reload" title="Run the tracker again after changing the code">Rerun tracker</button>
@@ -164,6 +170,7 @@ async function open(name, at = 0) {
   video.pause();
   const model = $("model").value;
   opened = name;
+  showFacts();
   for (const o of $("model").options) o.textContent = has.get(name).includes(o.value) ? o.value : `${o.value} (not run yet)`;
   for (const b of $("clips").querySelectorAll("button")) b.setAttribute("aria-current", b.dataset.name === name);
   asking(false);
@@ -191,9 +198,33 @@ async function open(name, at = 0) {
   picked = null;
   if (!same) { fit(); video.src = `/video/${name}`; frame = 0; }
   video.playbackRate = +$("speed").value;
-  showScores(); showEvents(); sizeTime();
+  showScores(); showEvents(); sizeTime(); showFacts();
   $("msg").textContent = "";
   if (same) seek(frame); else toTime(at);
+}
+
+// ---------------------------------------------------------------- what is known about the model
+const facts = new Map();    // model -> its file's own details
+async function showFacts() {
+  const model = $("model").value, list = $("facts").querySelector("dl");
+  const fill = rows => list.replaceChildren(...rows.flatMap(([k, v]) => [el("dt", k), el("dd", v)]));
+  if (!facts.has(model)) {
+    fill([["", "Reading the file …"]]);
+    try {
+      const r = await fetch(`/api/model/${encodeURIComponent(model)}`);
+      facts.set(model, r.ok ? await r.json() : { File: r.status === 404 ? "not in the models folder" : "cannot be read" });
+    } catch { return; }
+  }
+  if ($("model").value !== model) return;
+  const rows = Object.entries(facts.get(model));
+  if (clip && clip.model === model && clip.name === opened) {
+    const looks = 1 + clip.squares.length, close = clip.seen.some(f => f.closeup);     // small models only
+    rows.push(["Looks per frame", !clip.closeups ? `at least ${looks}` : close ? `up to ${looks + 1}` : looks]);
+    if (!clip.closeups) rows.push(["Close-up", "not saved in this run"]);
+    rows.push(["Speed on this clip", clip.run ? `${(clip.run.ms / 1000).toFixed(1)} s per frame` : "not noted"]);
+    if (clip.run) rows.push(["Ran on", clip.run.on === "GPU" ? "graphics card" : "processor"], ["Date", clip.run.day]);
+  }
+  fill(rows);
 }
 
 // ---------------------------------------------------------------- running a model on this computer
@@ -394,6 +425,18 @@ function draw() {
     const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cy = p.reduce((s, q) => s + q[1], 0) / p.length;
     ctx.fillStyle = "#f2b84b"; ctx.font = "13px system-ui"; ctx.fillText(name.replaceAll("_", " "), X(cx), Y(cy));
   }
+  if ($("oViews").checked) {
+    const views = [["Whole picture", [0, 0, 1, 1], "#ffffff"],
+      ...clip.squares.map((s, i) => [`Square ${i + 1}`, s, ["#5cc8ff", "#ff9d5c"][i % 2]])];
+    if (f.closeup) views.push(["Close-up", f.closeup, "#7dff8a"]);
+    views.forEach(([name, b, c], i) => {
+      const gap = i ? 5 : 1;                // inside the picture's own border; equal squares look equal
+      const x = X(b[0]) + gap, y = Y(b[1]) + gap, w = (b[2] - b[0]) * L.w - 2 * gap, h = (b[3] - b[1]) * L.h - 2 * gap;
+      if (name !== "Whole picture") { ctx.globalAlpha = .07; ctx.fillStyle = c; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+      if (name === "Close-up") tag(name, x, y, c); else tag(name, x + (i ? w / 2 - 28 : 6), y + h - 4, c);
+    });
+  }
   if ($("oTrails").checked) {
     const from = Math.max(0, k - 25), paths = new Map();
     for (let i = from; i <= k; i++) for (const t of clip.seen[i].tracks) if (t[6]) {
@@ -531,7 +574,7 @@ $("model").onchange = () => {
   if (opened) open(opened);      // the same clip stays at the same moment
 };
 $("speed").onchange = () => { video.playbackRate = +$("speed").value; };
-for (const id of ["oTracks", "oHidden", "oTrails", "oDets", "oTruth", "oZones"]) $(id).onchange = draw;
+for (const id of ["oTracks", "oHidden", "oTrails", "oDets", "oTruth", "oViews", "oZones"]) $(id).onchange = draw;
 
 document.addEventListener("keydown", e => {
   if (!$("ask").hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.matches("select")) return;

@@ -5,7 +5,7 @@ Python multi-object tracker (people and vehicles) for 24/7 CCTV, day and night.
 use all of it, detection code included, in place of its current tracker. Live streams, MQTT
 and alert features belong to that project.
 Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
-`README.md` has the file map and the change history (v2 to v14.3).
+`README.md` has the file map and the change history (v2 to v14.4).
 
 ## Rules from the owner
 
@@ -54,7 +54,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 86 tests, about 40 s
+python -m pytest -q                 # 88 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx
