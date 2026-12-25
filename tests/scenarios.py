@@ -34,7 +34,7 @@ SCENES = {
                                     noise=0.06, clutter=0.3),
     "IR switch, 2 s blackout": dict(objs=[Obj(line(200, 500, 85)), Obj(line(1000, 650, -60))],
                                     scene=switching, blackout=((5, 7),)),
-    "parked car hidden 20 s": dict(objs=[Obj(line(800, 500, 0, **CAR), VEHICLE, hidden=((10, 30),)),
+    "parked car hidden 20 s": dict(objs=[Obj(lambda t: (200 + 600 * min(t, 1), 500, 300, 100), VEHICLE, hidden=((10, 30),)),
                                          Obj(line(-9000, 560, 600, **CAR), VEHICLE)], seconds=40),
     "15 people": dict(objs=[Obj(line(100 + 110 * i, 300 + 45 * i, 60 * (-1) ** i)) for i in range(15)]),
 }

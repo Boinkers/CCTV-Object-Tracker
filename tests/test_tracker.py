@@ -194,3 +194,43 @@ def test_person_first_seen_as_half_becomes_whole_under_one_id():
         d = one(x, 270, 40, 55) if f < 8 else one(x, 300, 40, 120)
         ids |= {t.id for t in trk.update(d, f / 5)}
     assert ids == {1}
+
+
+def vehicle_reported(path, seconds=10, fps=5, group=VEHICLE):
+    """Times at which the only object in view is reported. path: t -> x1, y1, x2, y2."""
+    trk, times = Tracker(), []
+    for f in range(int(seconds * fps)):
+        det = Detections(np.array([path(f / fps)], float), np.array([0.9]), np.array([0]),
+                         np.array([group]), (1920, 1080))
+        if trk.update(det, f / fps):
+            times.append(f / fps)
+    assert any(t.confirmed for t in trk.tracks)            # followed either way
+    return times
+
+
+def test_only_vehicles_must_move_to_be_reported():
+    still = lambda t: (800, 450, 1100, 550)
+    assert vehicle_reported(still) == []
+    assert vehicle_reported(still, group=PERSON)
+
+
+def test_parked_car_is_reported_when_it_drives_off_and_after_it_stops():
+    def path(t):
+        x = 100 * np.clip(t - 5, 0, 2)
+        return 800 + x, 450, 1100 + x, 550
+    times = vehicle_reported(path, seconds=20)
+    assert 5 < times[0] <= 6 and times[-1] == 19.8
+
+
+def test_something_passing_in_front_is_not_movement():
+    assert vehicle_reported(lambda t: (800 + 60 * (3 < t < 6), 450, 1100, 550)) == []
+
+
+def test_id_hopping_to_the_next_parked_car_is_not_movement():
+    assert vehicle_reported(lambda t: (800 + 80 * (t > 4), 450, 1100 + 80 * (t > 4), 550)) == []
+
+
+def test_car_entering_the_picture_is_reported_before_it_is_fully_in():
+    def path(t):
+        return 0, 450, 30 + 100 * t, 550
+    assert vehicle_reported(path, seconds=2.5)[0] <= 1

@@ -37,6 +37,7 @@ Run commands from this folder.
 - Set the detector's confidence to about 0.05-0.10. Higher discards the weak
   boxes used to follow people through dim areas.
 - `Tracker.update()` also returns tracks that are briefly hidden; check `observed`.
+- Vehicles are returned once they have moved, never while they have only stood still.
 - Below 2 FPS a track may not be confirmed.
 
 All thresholds are starting points tuned on simulated scenes, not real footage.
@@ -183,6 +184,21 @@ for each view.
   not work around scenery: exclude trees, posts and the like with zones. Scenery that the
   detector takes for a person can get a track again; zones keep it from raising an alert.
   If your code sets `det.past`, delete that line.
+
+## Changes in v14.1
+
+- A vehicle is reported only once it has moved about a third of its height (`min_travel`), so
+  parked vehicles no longer appear or alert. They are still followed inside the tracker, and
+  reported soon after they drive off. People are always reported, standing still or not.
+- Two things do not count as moving: one side of the box shifting because something passes in
+  front, and a single sudden jump, when an ID hops between vehicles parked side by side.
+- A vehicle that drives in and parks stays reported, so loitering alerts still work.
+- On VIRAT videos, labelled parked vehicles reported fell from 103 to 3 of 118. All 91 moving
+  ones that were tracked are still reported, up to 1.4 s later on our own clips.
+- People's tracks are unchanged, so the MOT scores above still hold. The later start costs 1 to 3 more
+  missed sightings of 875 on our own clips; IDF1 stays within 0.3 points for the four detectors tested.
+- Known limits: in packed car parks and bicycle racks an ID can hop more than once and still be
+  reported. A vehicle parked inside a zone raises an "enter" alert when it drives off.
 
 ## Replay site
 

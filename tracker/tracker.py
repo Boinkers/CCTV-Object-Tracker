@@ -27,6 +27,7 @@ class Tracker:
         self._next_id = 1
         self._stamp: float | None = None   # last timestamp received
         self._dt = 0.1                     # last good frame interval
+        self._frame: np.ndarray | None = None   # picture size, if known
         self._gone: list[Track] = []       # people who vanished without leaving
         self.t = 0.0                       # internal clock, never runs backwards
 
@@ -37,13 +38,15 @@ class Tracker:
 
         timestamp: seconds, from the stream rather than arrival time if possible.
         warp: optional 2x3 affine, previous -> current frame, for moving cameras.
-        Returns confirmed tracks, including those coasting (`observed` is False).
+        Returns confirmed tracks, including those coasting (`observed` is False). Vehicles
+        that have not moved yet are followed too, but only in `self.tracks`.
         """
         self._tick(timestamp)
         if warp is not None:
             self._apply_warp(np.asarray(warp, dtype=float))
         self._predict(scene)
         if det.frame_size is not None:
+            self._frame = np.array(det.frame_size, dtype=float)
             self._drop_exited(det.frame_size)
 
         mode = self.cfg.modes[scene.mode]
@@ -90,7 +93,7 @@ class Tracker:
         boxes = cxcywh_to_xyxy(self.kf.pos)
         for trk, box in zip(self.tracks, boxes):
             trk.box = box
-        return [t for t in self.tracks if t.confirmed]
+        return [t for t in self.tracks if t.confirmed and t.travelled]
 
     # -------------------------------------------------------------------- time
     def _tick(self, stamp: float) -> None:
@@ -354,6 +357,11 @@ class Tracker:
         while len(trk.history) > 2 and t - trk.history[1][0] > 2 * c.direction_span_s:
             trk.history.popleft()
 
+        if not trk.travelled:              # one sudden jump is an ID hopping to a neighbour
+            if len(trk.history) > 1:
+                trk.jump = max(trk.jump, self._travel(trk.history[-2][1], box))
+            need = c.groups[trk.group].min_travel
+            trk.travelled = need is None or self._travel(trk.first_box, box) - trk.jump >= need
         if c.groups[trk.group].parked_lost_s is not None:
             if (trk.still_since is None or np.linalg.norm(box[:2] - trk.still_since[1][:2])
                     > c.parked_max_move * box[3]):
@@ -367,6 +375,20 @@ class Tracker:
                 trk.hits.popleft()
             if len(trk.hits) >= (c.shadow_hits if self._is_shadow(trk, box) else c.confirm_hits):
                 self._name(trk)
+
+    def _travel(self, a: np.ndarray, b: np.ndarray) -> float:
+        """How far a box has moved, in heights. Both opposite edges must have moved the same
+        way: when something passes in front, only one edge shifts. An edge on the picture's
+        border cannot move, so there the other edge decides."""
+        lo = (b[:2] - b[2:] / 2) - (a[:2] - a[2:] / 2)
+        hi = (b[:2] + b[2:] / 2) - (a[:2] + a[2:] / 2)
+        step = np.where(lo * hi > 0, np.minimum(abs(lo), abs(hi)), 0.0)
+        if self._frame is not None:
+            near = 0.01 * self._frame
+            cut_lo = np.minimum(a[:2] - a[2:] / 2, b[:2] - b[2:] / 2) <= near
+            cut_hi = np.maximum(a[:2] + a[2:] / 2, b[:2] + b[2:] / 2) >= self._frame - near
+            step = np.where(cut_lo & ~cut_hi, abs(hi), np.where(cut_hi & ~cut_lo, abs(lo), step))
+        return float(np.hypot(*step) / min(a[3], b[3]))
 
     def _neighbours(self, i: int) -> dict[int, np.ndarray]:
         """Who was in front of track i, or behind it, when it was last seen, and where it
@@ -467,7 +489,7 @@ class Tracker:
 
     def _split(self, i: int, trk: Track, old: Motion, since: float) -> None:
         new = Track(group=trk.group, first_seen=since, id=self._next_id, score=trk.score,
-                    hits=trk.hits, saved=trk.saved, votes=trk.votes)
+                    hits=trk.hits, saved=trk.saved, votes=trk.votes, travelled=True)
         self._next_id += 1
         new.history = type(trk.history)(o for o in trk.history if o[0] >= since)
         new.run.extend(o for o in trk.run if o[0] >= since)
@@ -564,6 +586,8 @@ class Tracker:
         state(self.kf)
         for trk in self.tracks:
             state(trk.saved)
+            if trk.first_box is not None:
+                trk.first_box = box(trk.first_box)
             trk.history = type(trk.history)((t, box(b)) for t, b in trk.history)
             trk.run = type(trk.run)(((t, box(b)) for t, b in trk.run), maxlen=trk.run.maxlen)
             trk.motions.clear()

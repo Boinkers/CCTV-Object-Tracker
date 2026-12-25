@@ -5,7 +5,7 @@ Python multi-object tracker (people and vehicles) for 24/7 CCTV, day and night.
 use all of it, detection code included, in place of its current tracker. Live streams, MQTT
 and alert features belong to that project.
 Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
-`README.md` has the file map and the change history (v2 to v14).
+`README.md` has the file map and the change history (v2 to v14.1).
 
 ## Rules from the owner
 
@@ -16,6 +16,7 @@ Pairs with a YOLO detector and raises zone alerts (enter, loiter). Owner: Riaan.
 - **Never compensate in code for trees or other scenery detected as a person.** Exclude them
   with zones. Never optimise for one camera to get a score right: admit it when a result is not
   100 %. The integrity of the code matters more than the score.
+- **Stationary vehicles must not be tracked** (v14.1: followed inside the tracker, not reported).
 - Error costs, worst first: missed person, false alert, repeat alert from an ID change.
   Target: zero false alerts, and an alert within 5 s of someone entering a zone.
 - For now, test only on the laptop (Dell Precision 5550, i9, 64 GB, Quadro T2000 4 GB,
@@ -50,7 +51,7 @@ Not built or not proven yet:
 
 ```
 source ~/cctv-env/bin/activate
-python -m pytest -q                 # 73 tests, about 40 s
+python -m pytest -q                 # 78 tests, about 40 s
 python -m tests.montecarlo 100      # simulated scenes, many random seeds
 python -m tests.road 200            # simulated road traffic
 python -m bench.run --clips /mnt/c/Users/Riaan/Downloads/Clips --model ~/libre-v9s-320.onnx
@@ -75,7 +76,8 @@ original resolution: the close-up needs the detail.
 2. `adapters/appearance.py`: clothing-colour signature from the uncovered part of a person.
 3. `tracker/tracker.py`: Kalman prediction, then matching stages: strong boxes, weak
    boxes, last-seen place, half-visible people, newcomers. Then `_split_reversed`,
-   `_drop_exited`, confirmation (3 hits in 2 s).
+   `_drop_exited`, confirmation (3 hits in 2 s). Vehicles must also have moved
+   (`min_travel`); people need not, because a missed person is the worst error.
 4. `analytics/zones.py`: alerts. Hides ID changes: someone who vanished beside others and
    reappears there within 60 s is the same visit; each vanished person excuses one newcomer.
 

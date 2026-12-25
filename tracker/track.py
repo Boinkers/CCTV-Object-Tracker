@@ -30,6 +30,8 @@ class Track:
     lost_for: float = 0.0            # 0 when observed in the latest frame
     paused_for: float = 0.0
     parked: bool = False
+    travelled: bool = False          # has really moved since it was first seen
+    jump: float = 0.0                # its biggest single step, in heights
     exited: bool = False             # drove or walked out of the picture
     hits: deque = field(default_factory=deque)      # times of strong detections
     history: deque = field(default_factory=deque)   # (t, box) observations only
