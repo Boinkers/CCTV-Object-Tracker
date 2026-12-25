@@ -209,7 +209,7 @@ class Tracker:
                | self._blocked(ti, di, det, p, b))
         # A hidden track's covariance grows until everything looks close to it.
         # The penalty makes it lose to a visible rival, but never blocks a match.
-        return np.where(bad, BLOCKED, cost + c.w_stale * stale[:, None] + self._look_cost(tracks, di))
+        return np.where(bad, BLOCKED, cost + c.w_stale * stale[:, None] + self._look_cost(tracks, di, b))
 
     def _direction_error(self, tracks: list[Track], b: np.ndarray) -> np.ndarray:
         """OC-SORT momentum from real observations: 0 same heading, 1 opposite."""
@@ -237,11 +237,13 @@ class Tracker:
         tracks = [self.tracks[i] for i in ti]
         bad = ((cost > limit) | self._flipped(tracks, self._direction_error(tracks, z[di]), z[di])
                | self._blocked(ti, di, det, a, z[di]))
-        return np.where(bad, BLOCKED, cost + self._look_cost(tracks, di))
+        return np.where(bad, BLOCKED, cost + self._look_cost(tracks, di, z[di]))
 
-    def _look_cost(self, tracks: list[Track], di) -> np.ndarray:
+    def _look_cost(self, tracks: list[Track], di, b: np.ndarray) -> np.ndarray:
         """Different clothes make a match less attractive. Clearly different clothes
-        rule it out for anyone not seen in the previous frame."""
+        rule it out for anyone not seen in the previous frame, unless the box is right
+        where they were: light and glare change colours, and strangers come from elsewhere.
+        There the difference still counts as a cost, so a wholly different outfit loses."""
         c, out = self.cfg, np.zeros((len(tracks), len(di)))
         if self._looks is None:
             return out
@@ -252,6 +254,8 @@ class Tracker:
                 out[k] = c.w_look * np.nan_to_num(np.clip(gap, 0, 1))
                 if trk.missed_steps:
                     far = look_distance(trk.look, seen) > c.look_veto_lost
+                    away = np.linalg.norm(b[:, :2] - trk.last_obs[:2], axis=1)
+                    far &= away > c.look_veto_near * trk.last_obs[3]
                     out[k, far] = BLOCKED     # comparisons with NaN are False
         return out
 

@@ -80,3 +80,21 @@ def test_short_duplicate_on_a_known_person_gets_no_id():
         _, det = scene([(300, 200, RED)] + ([(306, 206, RED)] if f in (20, 22, 24, 26) else []))
         ids |= {t.id for t in trk.update(det, f / 5)}
     assert ids == {1}
+
+
+def ids_after_gap(colour, shift):
+    """Someone in red stands still, is missed for 0.6 s, and a person is then seen there."""
+    trk, ids = Tracker(), set()
+    for f in range(30):
+        img, det = scene([(300, 200, RED) if f < 15 else (300 + shift, 200, colour)])
+        det.looks = describe(img, det)
+        ids |= {t.id for t in trk.update(det.take([]) if 12 <= f < 15 else det, f / 5)}
+    return len(ids)
+
+
+def test_somewhat_other_colours_on_the_same_spot_are_the_same_person():
+    faded = (72, 44, 168)                          # just past look_veto_lost, as glare can do
+    assert ids_after_gap(faded, 6) == 1
+    assert ids_after_gap(faded, 60) == 2           # the same colours further away: refused
+    assert ids_after_gap(RED, 60) == 1
+    assert ids_after_gap(BLUE, 6) == 2             # an entirely different outfit: refused

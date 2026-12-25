@@ -93,6 +93,7 @@ class TrackerConfig:
     look_same: float = 0.30          # typical distance for the same person
     look_range: float = 0.35         # this much further apart costs the full weight
     look_veto_lost: float = 0.45     # clearly someone else, for a person who was hidden
+    look_veto_near: float = 0.30     # but not this close to where they were last seen, in heights
     look_memory: float = 0.9         # share of the old signature kept per clean view
 
     # People hidden behind each other
