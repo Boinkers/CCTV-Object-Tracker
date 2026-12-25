@@ -35,6 +35,13 @@ def test_low_resolution_picture_is_skipped():
         assert c.choose(picture(300 + 20 * k, 100, (358, 1280)), None, [], k / 5) is None
 
 
+def test_every_model_size_gets_a_close_up_if_the_picture_holds_the_detail():
+    for model, size, looks in ((320, (1080, 1920), True), (640, (1440, 5120), True), (640, (1080, 1920), False)):
+        c = CloseUp(model)
+        areas = [c.choose(picture(300 + 20 * k, 400, size), None, [], k / 5) for k in range(4)]
+        assert (areas[-1] is not None) == looks
+
+
 def test_movement_mask_hides_movement_only_inside_it():
     left = np.array([[0, 0], [.5, 0], [.5, 1], [0, 1]])
     for x0, looks in ((300, False), (2000, True)):

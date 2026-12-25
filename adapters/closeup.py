@@ -15,7 +15,7 @@ from .detections import Detections
 SIDE = 0.5              # close-up size
 SMALL = 0.20            # things taller than this need no close-up
 ANALYSIS = 360          # short side of the picture used to look for movement
-MIN_DETAIL = 1.3        # pixels per model pixel needed for a close-up to add anything
+MIN_DETAIL = 1.1        # pixels per model pixel needed for a close-up to add anything
 
 
 class CloseUp:
