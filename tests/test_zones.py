@@ -164,3 +164,12 @@ def test_there_since_the_start_counts_once_they_move():
     assert [e.kind for e in ev] == ["enter", "exit"]                     # out within half a height
     ev = watch([Obj(later, hidden=((10, 16),))], seconds=60)[1]          # moves under a new ID
     assert [e.kind for e in ev] == ["enter"]
+
+
+def test_benchmark_reads_zone_names_with_spaces():
+    from bench.run import read_alerts
+    text = ("   time  alert\n"
+            "   3.2s  enter road zone: vehicle 4\n"
+            "   5.0s  exit road zone: vehicle 4\n"
+            "  12.4s  enter pavement: person 11\n")
+    assert read_alerts(text) == [("3.2", "road zone", "vehicle", "4"), ("12.4", "pavement", "person", "11")]

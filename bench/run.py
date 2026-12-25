@@ -15,6 +15,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def read_alerts(text: str) -> list[tuple[str, str, str, str]]:
+    """(time, zone, kind, id) of every "enter" line show_clip.py prints. Zone names may have spaces."""
+    return re.findall(r"([\d.]+)s  enter (.+): (person|vehicle) (\d+)", text)
+
+
 def count(alerts) -> tuple[dict[str, int], int]:
     """(time, zone, kind, id) of every "enter" -> alerts per kind, and alerts for someone
     moving on into another zone. Those are not a new person; a repeat in one zone is wrong."""
@@ -51,7 +56,7 @@ def main() -> int:
             cwd=ROOT, env={**__import__("os").environ, "PYTHONPATH": "."},
             capture_output=True, text=True).stdout
         link.unlink()
-        alerts = re.findall(r"([\d.]+)s  enter (\S+): (person|vehicle) (\d+)", text)
+        alerts = read_alerts(text)
         got, moved = count(alerts)
         ok = got == {"person": c["people"], "vehicle": c["vehicles"]}
         wrong += not ok
