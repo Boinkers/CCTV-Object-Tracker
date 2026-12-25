@@ -191,7 +191,7 @@ the Front Road clips, so new cameras are the real test.
   127-139 ms at 2688x1520. Runs in parallel show far higher times.
   Untried idea: export the model with batch input and run all views in one call.
 - `example_rtsp.py` has not been tested on a live camera.
-- `near_side` zone has never had anyone in it; no rain, or long quiet clips tested.
+- `pavement zone` of the front road (once `near_side`) has never had anyone in it; no rain, or long quiet clips tested.
 
 ## Next steps
 
