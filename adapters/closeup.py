@@ -53,12 +53,13 @@ class CloseUp:
             for (x1, y1, x2, y2), s in zip(last.xyxy, last.scores):
                 if y2 - y1 < SMALL * short and s < 0.5 and moves(x1, y1, x2, y2):
                     spots.append(((x1 + x2) / 2, (y1 + y2) / 2, 2.0))
+        known = len(spots)
         n, _, stats, centres = cv2.connectedComponentsWithStats(
             cv2.dilate(moving, np.ones((5, 5), np.uint8)))
         blobs = [(stats[i, cv2.CC_STAT_AREA], centres[i]) for i in range(1, n)
                  if stats[i, cv2.CC_STAT_HEIGHT] < SMALL * ANALYSIS]
         for _, (x, y) in sorted(blobs, key=lambda b: -b[0])[:20]:
-            spots.append((x / scale, y / scale, 1.0))
+            spots.append((x / scale, y / scale, 0.5))
         if not spots:
             return None
 
@@ -70,7 +71,10 @@ class CloseUp:
             wait[seen] = np.minimum(wait[seen], t - when)
         near = ((np.abs(p[:, None, 0] - p[None, :, 0]) < 0.35 * side)
                 & (np.abs(p[:, None, 1] - p[None, :, 1]) < 0.35 * side))
-        value = (near * (p[:, 2] * (0.3 + wait))[None]).sum(1)
+        value = near * (p[:, 2] * (0.3 + wait))[None]
+        # Plain movement counts once however many bits it comes in: ten moving leaves
+        # must not outweigh one person.
+        value = value[:, :known].sum(1) + value[:, known:].max(1, initial=0)
         best = near[int(np.argmax(value))]
         x, y = np.average(p[best, :2], axis=0, weights=p[best, 2])
         self._looks.append((t, x, y))

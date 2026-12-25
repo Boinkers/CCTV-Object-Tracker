@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 
 from adapters.closeup import CloseUp
@@ -39,3 +41,16 @@ def test_movement_mask_hides_movement_only_inside_it():
         c = CloseUp(320, [left])
         areas = [c.choose(picture(x0 + 20 * k, 600), None, [], k / 5) for k in range(4)]
         assert (areas[-1] is not None) == looks
+
+
+def test_many_bits_of_movement_do_not_outweigh_one_person():
+    c, on_person = CloseUp(320), 0
+    for k in range(20):
+        img, x = picture(1900 + 8 * k, 600), 1900 + 8 * k
+        for i in range(12):                          # leaves, blinking close together
+            u, v = 300 + 110 * (i % 4), 500 + 110 * (i // 4)
+            img[v:v + 24, u:u + 24] = 160 if (k + i) % 2 else 65
+        person = SimpleNamespace(box=np.array([x, 600, x + 35, 690], float), confirmed=True, missed_steps=0)
+        area = c.choose(img, None, [person], k / 5)
+        on_person += area is not None and area[0] <= x + 17 <= area[0] + area[2]
+    assert on_person >= 10                           # it may still glance at the rest
