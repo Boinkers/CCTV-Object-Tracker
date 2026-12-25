@@ -247,7 +247,8 @@ for each view.
 ## Replay site
 
 ```
-python -m viewer.prepare CLIP [CLIP ...]     # once per clip: runs the detector, converts the video
+python -m viewer.prepare CLIP [CLIP ...]     # once per clip: runs the detector, makes the video playable
+python -m viewer.prepare FOLDER              # the same for every video in a folder (not its subfolders)
 python -m viewer                             # then open http://localhost:8765
 ```
 
@@ -256,6 +257,10 @@ and it is there. Changing the model keeps you at the same moment. If a model has
 clip, the site offers to run it on this computer, one run at a time. `prepare CLIP --model NAME`
 does the same from the command line. "Rerun model" runs it again on the open clip; the old result
 stays until the new one is complete (`prepare CLIP --again`). Recordings made elsewhere go in `viewer/data/NAME/CLIP.pkl`.
+
+The site plays the original pictures at full size, exactly what the model was given. Camera files are
+often HEVC (H.265), which needs Edge or Chrome with the graphics card switched on. A video that cannot
+be repacked untouched gets a full-size copy, marked "recompressed" in the clip list.
 
 It runs the current tracker each time a clip opens, so "Rerun tracker" shows the effect of a
 code change at once. After changing `adapters/`, use `prepare --redo`. Mistakes are only known

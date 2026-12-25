@@ -137,7 +137,7 @@ def test_a_job_reports_progress_failure_and_stop(tmp_path, monkeypatch):
 
 def test_a_model_run_again_replaces_its_result_only_when_complete(tmp_path, monkeypatch):
     from viewer import jobs
-    for ext, data in (("pkl", b"old"), ("mp4", b"video"), ("json", b'{"name": "a"}')):
+    for ext, data in (("pkl", b"old"), ("mp4", b"video"), ("json", b'{"name": "a", "exact": true}')):
         (tmp_path / f"a.{ext}").write_bytes(data)
     (tmp_path / "clip").mkdir()
     clip = tmp_path / "clip" / "a.avi"
@@ -163,6 +163,59 @@ def test_a_model_run_again_replaces_its_result_only_when_complete(tmp_path, monk
     monkeypatch.setattr(prepare, "record", lambda clip, out, *a: out.write_bytes(b"new"))
     assert prepare.main() == 0
     assert (tmp_path / "a.pkl").read_bytes() == b"new" and (tmp_path / "a.mp4").read_bytes() == b"video"
+
+
+def test_the_site_shows_the_very_pictures_the_model_got(tmp_path):
+    import cv2
+    import numpy as np
+
+    def pictures(file):
+        v = cv2.VideoCapture(str(file))
+        while (got := v.read())[0]:
+            yield got[1]
+    for name, codec, exact in (("a.mkv", ["libx264", "-bf", "0"], True), ("b.avi", ["mjpeg"], False)):
+        clip, out = tmp_path / name, tmp_path / f"{name}.mp4"
+        prepare.subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=10:d=2",
+                                "-pix_fmt", "yuvj420p", "-c:v", *codec, str(clip)], check=True)
+        info = prepare.copy_video(clip, out)
+        assert info == {"fps": 10, "frames": 20, "size": [320, 180], "exact": exact}
+        before, after = list(pictures(clip)), list(pictures(out))
+        assert len(after) == 20 and after[0].shape == before[0].shape
+        apart = max(np.abs(a.astype(int) - b).mean() for a, b in zip(before, after))
+        assert apart == 0 if exact else apart < 6
+
+
+def test_prepare_takes_folders_and_one_bad_video_does_not_stop_the_rest(tmp_path, monkeypatch, capsys):
+    folder, data = tmp_path / "in", tmp_path / "data"
+    folder.mkdir()
+    for name in ("b.mp4", "a.MKV", "bad.mp4", "a_tracks.mp4", "notes.txt", "b.mp4:Zone.Identifier", ".x.mp4"):
+        (folder / name).write_bytes(b"1")
+    (folder / "deeper").mkdir()
+    (tmp_path / "empty").mkdir()
+    other = tmp_path / "b.mp4"                       # another video that would get the same name
+    other.write_bytes(b"22")
+    monkeypatch.setattr(prepare, "DATA", data)
+    import pickle
+
+    def record(clip, out, *a):
+        if clip.name == "bad.mp4":
+            raise prepare.Failed("bad.mp4: recording failed")
+        out.write_bytes(pickle.dumps({"frames": [(0, 1.5, None, None)]}))
+    monkeypatch.setattr(prepare, "record", record)
+    monkeypatch.setattr(prepare, "copy_video", lambda clip, out: out.write_bytes(b"") and {} or {"exact": True})
+
+    def run(*given):
+        monkeypatch.setattr("sys.argv", ["prepare", *map(str, given)])
+        return prepare.main()
+    assert run(folder, folder / "b.mp4", other) == 1
+    assert sorted(f.name for f in data.iterdir()) == [f"{n}.{e}" for n in "ab" for e in ("json", "mp4", "pkl")]
+    said = capsys.readouterr().out
+    assert "[1 of 4] a.MKV" in said and "2 of 4 ready. Failed: bad.mp4, b.mp4" in said and "Rename one" in said
+    assert json.loads((data / "b.json").read_text())["source"] == str((folder / "b.mp4").resolve())
+    assert run(folder / "b.mp4") == 0
+    for wrong in (folder / "bad.mp4", tmp_path / "empty", tmp_path / "missing"):
+        with pytest.raises(SystemExit):
+            run(wrong)
 
 
 def test_short_names_match_the_label_files():

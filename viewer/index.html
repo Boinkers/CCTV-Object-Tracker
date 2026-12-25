@@ -156,6 +156,7 @@ async function start() {
   for (const c of all) {
     const b = el("button", c.name.replaceAll("_", " "), "row");
     b.append(el("small", `${(c.camera || "no zones").replace(/^cameras\/|\.json$/g, "").replaceAll("_", " ")}, ${clock(c.seconds)}`));
+    b.append(el("small", `${c.size.join(" × ")}, ${c.exact ? "original" : "recompressed"}`));
     b.dataset.name = c.name;
     b.onclick = () => open(c.name);
     $("clips").append(b);
@@ -164,6 +165,7 @@ async function start() {
   const [name, t] = decodeURIComponent(location.hash.slice(1)).split("@");
   const first = all.find(c => c.name === name) || all.find(c => c.name === "Front_Road") || all[0];
   if (first) open(first.name, +t || 0);
+  else $("msg").textContent = "No clips yet.\n\nAdd one with:  python -m viewer.prepare CLIP";
 }
 
 async function open(name, at = 0) {
@@ -384,7 +386,7 @@ else {
 video.onseeked = video.onloadeddata = () => draw();
 video.onplay = () => { $("play").textContent = "Pause"; };
 video.onpause = () => { $("play").textContent = "Play"; draw(); };
-video.onerror = () => { $("msg").textContent = "The browser could not play this clip."; };
+video.onerror = () => { $("msg").textContent = "The browser could not play this clip. The video is shown as the camera made it, often in HEVC (H.265): use Edge or Chrome, with the graphics card switched on in the browser's settings."; };
 
 // ---------------------------------------------------------------- drawing
 function layout() {
